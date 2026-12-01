@@ -4,57 +4,205 @@
 <meta charset="utf-8">
 <title>Live Diagram</title>
 <style>
-  :root { --bg: #323232; --fg: #e8e8e8; --muted: #a8a8a8; --btn: #454545; --btn-hover: #545454; --accent: #2d8ceb; --err: #e57373; }
-  html, body { margin: 0; background: var(--bg); color: var(--fg); font: 12px/1.4 "Segoe UI", Tahoma, sans-serif; }
-  body { padding: 10px; }
-  h1 { font-size: 12px; font-weight: 600; margin: 0 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
-  button { display: block; width: 100%; margin: 0 0 6px; padding: 7px 8px; border: 0; border-radius: 4px; background: var(--btn); color: var(--fg); font: inherit; cursor: pointer; text-align: left; }
-  button:hover { background: var(--btn-hover); }
-  button:disabled { opacity: .5; cursor: default; }
-  #status { margin-top: 8px; min-height: 2.8em; color: var(--muted); word-wrap: break-word; }
+  :root {
+    --bg: #323232; --panel: #3a3a3a; --fg: #e8e8e8; --muted: #a8a8a8; --line: #4a4a4a;
+    --btn: #454545; --btn-hover: #555; --btn-on: #2d8ceb; --err: #ef8a8a; --ok: #9fd39f;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); font: 12px/1.35 "Segoe UI", Tahoma, sans-serif; }
+  body { padding: 8px 10px 10px; user-select: none; }
+  h2 { margin: 10px 0 5px; font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  h2:first-child { margin-top: 2px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: 4px; }
+  .icon { height: 34px; border: 0; border-radius: 4px; background: var(--btn); color: var(--fg); cursor: pointer;
+          display: flex; align-items: center; justify-content: center; padding: 0; position: relative; }
+  .icon:hover:not(:disabled) { background: var(--btn-hover); }
+  .icon:disabled, .seg button:disabled, .switch:disabled, .swatch:disabled { opacity: .45; cursor: default; }
+  .icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0; }
+  .row label { color: var(--fg); }
+  .seg { display: inline-flex; border-radius: 4px; overflow: hidden; }
+  .seg button { border: 0; background: var(--btn); color: var(--fg); padding: 4px 9px; font: inherit; cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--bg); }
+  .seg button.on { background: var(--btn-on); color: #fff; }
+  .switch { width: 34px; height: 18px; border: 0; border-radius: 9px; background: var(--btn); position: relative; cursor: pointer; padding: 0; }
+  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); transition: left .15s; }
+  .switch.on { background: var(--btn-on); }
+  .switch.on::after { left: 18px; background: #fff; }
+  .swatches { display: flex; gap: 5px; }
+  .swatch { width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; overflow: hidden; background: none; }
+  .swatch span { display: block; width: 100%; height: 100%; border-radius: 50%; }
+  .swatch.on { border-color: var(--btn-on); }
+  #status { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); min-height: 3em; color: var(--muted); word-wrap: break-word; }
   #status.err { color: var(--err); }
+  #status.ok { color: var(--ok); }
   #status.busy::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px;
-    border: 2px solid var(--muted); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
+    border: 2px solid var(--muted); border-top-color: var(--btn-on); border-radius: 50%; animation: spin .8s linear infinite; }
+  #slow { color: #777; font-size: 10px; margin-top: 3px; }
   @keyframes spin { to { transform: rotate(360deg); } }
 </style>
 </head>
 <body>
-  <h1>Live Diagram</h1>
-  <button id="check">Check</button>
-  <button id="add">Add rounded card</button>
+  <h2>Add</h2>
+  <div class="grid">
+    <button class="icon act" data-call='LDP.call("addCard","round")' title="Rounded card">
+      <svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="3.5"/></svg></button>
+    <button class="icon act" data-call='LDP.call("addCard","rect")' title="Box card">
+      <svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12"/></svg></button>
+    <button class="icon act" data-call='LDP.call("addCard","diamond")' title="Diamond card (decision)">
+      <svg viewBox="0 0 24 24"><path d="M12 4 21 12 12 20 3 12Z"/></svg></button>
+    <button class="icon act" data-call='LDP.call("addCard","circle")' title="Circle card (start / end)">
+      <svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9" ry="7.5"/></svg></button>
+    <button class="icon act" data-call='LDP.call("addCard","note")' title="Note (text, no border)">
+      <svg viewBox="0 0 24 24"><path d="M5 5h14v9l-5 5H5Z"/><path d="M14 19v-5h5"/><path d="M8 9h8M8 12h5"/></svg></button>
+  </div>
+
+  <h2>Build</h2>
+  <div class="grid">
+    <button class="icon act" data-call='LDP.call("addChild")' title="Add child: a connected card next to the selected card">
+      <svg viewBox="0 0 24 24"><rect x="2.5" y="4" width="8" height="6" rx="1.5"/><rect x="13.5" y="14" width="8" height="6" rx="1.5"/><path d="M10.5 7H17.5V12.5"/><path d="M15.8 10.8 17.5 12.8 19.2 10.8"/></svg></button>
+    <button class="icon act" data-call='LDP.call("connect")' title="Connect the selected cards (Ctrl/Cmd-click them in the Layers panel)">
+      <svg viewBox="0 0 24 24"><rect x="2.5" y="8" width="7" height="8" rx="1.5"/><rect x="14.5" y="8" width="7" height="8" rx="1.5"/><path d="M9.5 12h4.2"/><path d="M12.2 10.3 14 12 12.2 13.7"/></svg></button>
+    <button class="icon act" data-call='LDP.call("fixArrows")' title="Fix arrows: re-attach every arrow and re-fit resized cards">
+      <svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.1-5"/><path d="M17.5 3.5v3.8h-3.8"/></svg></button>
+  </div>
+
+  <h2>Settings</h2>
+  <div class="row">
+    <label>Children go</label>
+    <div class="seg" id="dir">
+      <button data-dir="R" title="Children to the right (mind map / tree)">&#8594; Right</button>
+      <button data-dir="D" title="Children below (flowchart)">&#8595; Below</button>
+    </div>
+  </div>
+  <div class="row">
+    <label for="follow" title="Arrows re-attach on their own when you move or resize cards">Arrows follow</label>
+    <button class="switch" id="follow" title="Arrows re-attach on their own when you move or resize cards"></button>
+  </div>
+
+  <h2>New card style</h2>
+  <div class="row">
+    <div class="swatches" id="themes"></div>
+  </div>
+  <div class="row">
+    <label>Size</label>
+    <div class="seg" id="size">
+      <button data-size="S" title="Small cards">S</button>
+      <button data-size="M" title="Medium cards">M</button>
+      <button data-size="L" title="Large cards">L</button>
+    </div>
+  </div>
+
   <div id="status">Starting...</div>
+  <div id="slow"></div>
+
 <script>
 (function () {
   var cep = window.__adobe_cep__;
-  var status = document.getElementById("status");
-  var buttons = document.querySelectorAll("button");
+  var THEMES = [ // keep in step with LD.themes in lib/LiveDiagram.jsxinc (fill / border)
+    ["Light", "#ffffff", "#2b3a4a"], ["Dark", "#2a2f36", "#8fa3b8"], ["Warm", "#fff7ee", "#b5651d"],
+    ["Blueprint", "#1f4e8c", "#0f2f5c"], ["Mono", "#ffffff", "#000000"]
+  ];
+  var state = { dir: "R", theme: "Light", size: "M", follow: false, doc: false, diagram: false };
+  var busyNow = false;
+  var statusEl = document.getElementById("status"), slowEl = document.getElementById("slow");
 
-  function show(text, kind) { status.textContent = text; status.className = kind || ""; }
-  function busy(on) { for (var i = 0; i < buttons.length; i++) buttons[i].disabled = on; if (on) show("Working...", "busy"); }
+  // theme swatches
+  var themesEl = document.getElementById("themes");
+  THEMES.forEach(function (t) {
+    var b = document.createElement("button");
+    b.className = "swatch"; b.dataset.theme = t[0]; b.title = t[0];
+    b.innerHTML = '<span style="background:linear-gradient(135deg,' + t[1] + ' 50%,' + t[2] + ' 50%)"></span>';
+    themesEl.appendChild(b);
+  });
+
+  function controls() { return document.querySelectorAll("button"); }
+  function show(text, kind) { statusEl.textContent = text; statusEl.className = kind || ""; }
+  function busy(on) {
+    busyNow = on;
+    var all = controls();
+    for (var i = 0; i < all.length; i++) all[i].disabled = on;
+    if (on) { show("Working...", "busy"); slowEl.textContent = ""; }
+  }
   function quote(s) { return JSON.stringify(String(s)); }
 
   // Runs ExtendScript in Photoshop; result is "OK|..", "MSG|.." or "ERR|.."
   function host(code, done) {
-    if (!cep) { done("ERR|not running inside Photoshop"); return; }
-    cep.evalScript(code, function (r) { done(r == null ? "ERR|no answer" : String(r)); });
+    if (!cep) { done("ERR|Open this panel inside Photoshop."); return; }
+    cep.evalScript(code, function (r) {
+      r = r == null ? "ERR|no answer" : String(r);
+      if (r === "EvalScript error.") r = "ERR|Photoshop could not run the panel script.";
+      done(r);
+    });
   }
+  function split(r) { var bar = r.indexOf("|"); return { kind: bar < 0 ? "ERR" : r.slice(0, bar), text: bar < 0 ? r : r.slice(bar + 1) }; }
   function report(r) {
-    var bar = r.indexOf("|"), kind = r.slice(0, bar), text = r.slice(bar + 1);
-    if (r === "EvalScript error.") { kind = "ERR"; text = "Photoshop could not run the panel script."; }
-    show(text, kind === "ERR" ? "err" : "");
+    var p = split(r), slow = "", cut = p.text.indexOf(" | Slow: ");
+    if (cut >= 0) { slow = p.text.slice(cut + 3); p.text = p.text.slice(0, cut); }
+    show(p.text, p.kind === "ERR" ? "err" : p.kind === "OK" ? "ok" : "");
+    slowEl.textContent = slow;
   }
-  function run(code) { busy(true); host(code, function (r) { busy(false); report(r); }); }
+
+  function paint() {
+    var i, b;
+    b = document.querySelectorAll("#dir button");
+    for (i = 0; i < b.length; i++) b[i].classList.toggle("on", b[i].dataset.dir === state.dir);
+    b = document.querySelectorAll("#size button");
+    for (i = 0; i < b.length; i++) b[i].classList.toggle("on", b[i].dataset.size === state.size);
+    b = document.querySelectorAll(".swatch");
+    for (i = 0; i < b.length; i++) b[i].classList.toggle("on", b[i].dataset.theme === state.theme);
+    document.getElementById("follow").classList.toggle("on", state.follow);
+  }
+  function refresh(done) {
+    host("LDP.state()", function (r) {
+      var p = split(r);
+      if (p.kind === "OK") {
+        p.text.split(";").forEach(function (kv) {
+          var k = kv.split("=")[0], v = kv.split("=")[1];
+          if (k === "follow" || k === "doc" || k === "diagram") state[k] = v === "1"; else state[k] = v;
+        });
+        paint();
+      }
+      if (done) done(r);
+    });
+  }
+  function run(code) {
+    if (busyNow) return;
+    busy(true);
+    host(code, function (r) { busy(false); report(r); refresh(); });
+  }
+
+  // wire up
+  var acts = document.querySelectorAll(".act");
+  for (var i = 0; i < acts.length; i++) acts[i].onclick = function () { run(this.dataset.call); };
+  document.getElementById("dir").onclick = function (e) {
+    var d = e.target.dataset.dir; if (d && d !== state.dir) run("LDP.setDirection(" + quote(d) + ")");
+  };
+  document.getElementById("size").onclick = function (e) {
+    var s = e.target.dataset.size; if (s && s !== state.size) run("LDP.setStyle(" + quote(state.theme) + "," + quote(s) + ")");
+  };
+  themesEl.onclick = function (e) {
+    var b = e.target.closest(".swatch"); if (b && b.dataset.theme !== state.theme) run("LDP.setStyle(" + quote(b.dataset.theme) + "," + quote(state.size) + ")");
+  };
+  document.getElementById("follow").onclick = function () { run("LDP.setFollow(" + (state.follow ? "false" : "true") + ")"); };
 
   function extensionPath() {
     var p = decodeURI(cep.getSystemPath("extension"));
     return p.replace(/^file:\/\/\/(?=[A-Za-z]:)/, "").replace(/^file:\/\//, "");
   }
 
-  document.getElementById("check").onclick = function () { run("LDP.check()"); };
-  document.getElementById("add").onclick = function () { run('LDP.call("addCard", "round")'); };
-
-  if (cep) host("LDP.init(" + quote(extensionPath()) + ")", report);
-  else show("Open this panel inside Photoshop.", "err");
+  paint();
+  if (cep) {
+    host("LDP.init(" + quote(extensionPath()) + ")", function (r) {
+      report(r);
+      refresh(function () {
+        if (split(r).kind === "OK") show(state.doc ? "Ready." : "Ready. Add a card to start (a document is made if none is open).", "");
+      });
+    });
+    // keep the switches in step with the active document
+    try { cep.addEventListener("documentAfterActivate", function () { if (!busyNow) refresh(); }); } catch (e) {}
+    window.addEventListener("focus", function () { if (!busyNow) refresh(); });
+  } else show("Open this panel inside Photoshop.", "err");
 })();
 </script>
 </body>

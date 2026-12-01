@@ -30,7 +30,7 @@
           <Type>Panel</Type>
           <Menu>Live Diagram</Menu>
           <Geometry>
-            <Size><Height>320</Height><Width>230</Width></Size>
+            <Size><Height>380</Height><Width>230</Width></Size>
             <MinSize><Height>160</Height><Width>180</Width></MinSize>
           </Geometry>
         </UI>

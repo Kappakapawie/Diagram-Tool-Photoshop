@@ -71,3 +71,26 @@ LDP.call = function (action, arg) {
     if (LD.ctx && LD.ctx.err) return "ERR|" + LD.ctx.err + extra;
     return (ok ? "OK|" : "MSG|") + (LD.lastMessage || "Done") + extra;
 };
+
+// Panel switches. Each returns the same OK|/MSG|/ERR| result as LDP.call.
+LDP.state = function () {
+    var r = LDP.ensure();
+    if (r && r.indexOf("ERR|") === 0) return r;
+    try { return "OK|" + $.global.LD.state(); } catch (e) { return "ERR|" + e; }
+};
+LDP.setDirection = function (dir) { return LDP.call("setDirection", dir); };
+LDP.setStyle = function (theme, size) {
+    var r = LDP.ensure();
+    if (r && r.indexOf("ERR|") === 0) return r;
+    $.global.LD_QUIET = true;
+    try { return ($.global.LD.setStyle(theme, size) ? "OK|" : "MSG|") + ($.global.LD.lastMessage || "Done"); } catch (e) { return "ERR|" + e; }
+};
+LDP.setFollow = function (on) {
+    var r = LDP.ensure();
+    if (r && r.indexOf("ERR|") === 0) return r;
+    $.global.LD_QUIET = true;
+    try {
+        var LD = $.global.LD, ok = on ? LD.setup(new File(LDP.root + "/lib/OnDiagramEvent.jsx")) : LD.unsetup();
+        return (ok ? "OK|" : "MSG|") + (on ? "Arrows follow automatically." : "Automatic following is off. Use Fix arrows after moving cards.");
+    } catch (e) { return "ERR|" + e; }
+};
