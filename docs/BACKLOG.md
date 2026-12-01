@@ -2,7 +2,7 @@
 
 Format: `- [source, YYYY-MM-DD] item`, newest at the top.
 
-- [user, 2026-12-01] OPEN PROBLEM: "Waiting for printer connection" pop-up during panel actions; must be fixed in code (no Windows settings). Suspect app.doProgress (removed); Check button times File Info, history step, refresh, progress bar.
+- [user, 2026-12-01] OPEN PROBLEM: "Waiting for printer connection" pop-up during panel actions; must be fixed in code (no Windows settings). Not app.doProgress, File Info or history steps (user's Check: all fast; refresh 1 s, removed). Still on every Add Card: every step of Add Card is now timed (panel status + timing.txt).
 - [grill, 2026-12-01] Possible fix for the open display problem: panel-driven arrow following (user chose buttons only for M2)
 - [user, 2026-12-01] OPEN PROBLEM (blocks closing ticket 06 / G2): after moving a card by its group (folder), the
   arrows are updated at once (events.log: "move updated N card(s)") but Photoshop only shows them after the user
