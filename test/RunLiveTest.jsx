@@ -199,6 +199,8 @@ var LD_QUIET = true;
             LD.selectIds([ids.diamond, ids.note]); LD.togglePoint(4);
             m = model();
             check(tag + "picker switches a point on for the selected cards", LD.model.card(m, ids.diamond).mask.charAt(4) === "1" && LD.model.card(m, ids.note).mask.charAt(4) === "1");
+            check(tag + "the switched-on point exists on the canvas", LD.exists(LD.model.card(m, ids.diamond).pointIds[4]) && LD.exists(LD.model.card(m, ids.note).pointIds[4]));
+            check(tag + "points layer group is visible", LD.layerById(m.dotsSet).visible === true);
             LD.selectIds([ids.diamond, ids.note]);
             check(tag + "picker state for the panel", /sel=2/.test(LD.pointState()) && LD.pointState().split("pts=")[1].split(",")[4] === "on", LD.pointState());
             LD.togglePoint(4);

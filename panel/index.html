@@ -218,18 +218,32 @@
       });
     });
   }
+  // Installed fonts, fetched in batches of 150 so a big font folder doesn't overload the panel bridge.
   function loadFonts() {
-    host("LDP.fonts()", function (r) {
+    var list = [], BATCH = 150;
+    host("LDP.fontCount()", function (r) {
       var p = split(r);
-      if (p.kind !== "OK") return;
-      var list = p.text.split("\n").map(function (l) { return l.split("\t"); }).filter(function (x) { return x.length === 2; });
-      list.sort(function (a, b) { return a[0].localeCompare(b[0]); });
-      ["hf", "bf"].forEach(function (id) {
-        var sel = document.getElementById(id); sel.innerHTML = "";
-        list.forEach(function (f) { var o = document.createElement("option"); o.value = f[1]; o.textContent = f[0]; sel.appendChild(o); });
-      });
-      fontsLoaded = true;
-      paint();
+      if (p.kind !== "OK") { show("Fonts: " + p.text, "err"); return; }
+      var total = +p.text, start = 0;
+      (function next() {
+        if (start >= total) return done();
+        host("LDP.fonts(" + start + "," + BATCH + ")", function (r2) {
+          var p2 = split(r2);
+          if (p2.kind !== "OK") { show("Fonts: " + p2.text, "err"); return done(); }
+          p2.text.split("\n").forEach(function (l) { var x = l.split("\t"); if (x.length === 2 && x[1]) list.push(x); });
+          start += BATCH; next();
+        });
+      })();
+      function done() {
+        list.sort(function (a, b) { return a[0].localeCompare(b[0]); });
+        ["hf", "bf"].forEach(function (id) {
+          var sel = document.getElementById(id); sel.innerHTML = "";
+          list.forEach(function (f) { var o = document.createElement("option"); o.value = f[1]; o.textContent = f[0]; sel.appendChild(o); });
+        });
+        fontsLoaded = list.length > 0;
+        paint();
+        if (!busyNow && !statusEl.classList.contains("err")) show(list.length + " fonts loaded. Pick a headline and text font below.", "");
+      }
     });
   }
   function run(code) {

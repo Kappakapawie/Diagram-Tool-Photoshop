@@ -1386,11 +1386,24 @@ LD.togglePoint = function (i) {
         }
         var r = LD.geo.togglePoints(input, i);
         for (k = 0; k < sel.length; k++) { sel[k].mask = r.masks[k]; LD.syncPoints(m, sel[k]); }
+        LD.touchDots(m); // make Photoshop redraw the points group (it can keep showing an old picture of it)
         text = (r.masks[0].charAt(i) === "1" ? "Point on" : "Point off") + " for " + sel.length + " card" + (sel.length === 1 ? "" : "s") +
-               (r.kept ? " (kept on " + r.kept + " card" + (r.kept === 1 ? "" : "s") + ": arrows use it)" : "") + ".";
+               (r.kept ? " (kept on " + r.kept + " card" + (r.kept === 1 ? "" : "s") + ": arrows use it)" : "") + ". " +
+               (sel.length === 1 ? "Card now has: " + LD.pointsDrawn(sel[0]) + "." : "");
     }, { needDiagram: true });
     if (ok) LD.msg(text);
     return ok;
+};
+
+// Which points a card really has on the canvas (read back from its layers), for the status line.
+LD.pointsDrawn = function (c) {
+    var out = [];
+    for (var i = 0; i < 8; i++) if (c.pointIds && c.pointIds[i] && LD.exists(c.pointIds[i])) out.push(LD.POINT_NAMES[i]);
+    return out.length ? out.join(", ") + " point" + (out.length === 1 ? "" : "s") : "no points";
+};
+
+LD.touchDots = function (m) {
+    try { var g = LD.layerById(m.dotsSet), v = g.visible; g.visible = !v; g.visible = v; } catch (e) {}
 };
 
 LD.POINT_NAMES = ["top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"];
@@ -1433,11 +1446,13 @@ LD.setText = function (headFont, headSize, bodyFont, bodySize) {
     return ok;
 };
 
-// Installed fonts for the panel: one "Name<TAB>PostScriptName" per line.
-LD.fontList = function () {
-    var out = [];
-    for (var i = 0; i < app.fonts.length; i++) {
-        try { out.push(app.fonts[i].name + "\t" + app.fonts[i].postScriptName); } catch (e) {}
+// Installed fonts for the panel, in batches (all at once can be too much for the panel bridge):
+// one "Name<TAB>PostScriptName" per line, for fonts start .. start+count-1.
+LD.fontCount = function () { return app.fonts.length; };
+LD.fontList = function (start, count) {
+    var out = [], fonts = app.fonts, n = fonts.length, a = start || 0, b = Math.min(n, a + (count || n));
+    for (var i = a; i < b; i++) {
+        try { var f = fonts[i]; out.push(String(f.name).replace(/[\t\n\r]/g, " ") + "\t" + f.postScriptName); } catch (e) {}
     }
     return out.join("\n");
 };

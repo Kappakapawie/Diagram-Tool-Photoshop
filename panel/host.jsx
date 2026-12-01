@@ -115,8 +115,13 @@ LDP.setText = function (hf, hs, bf, bs) {
     $.global.LD_QUIET = true;
     try { return ($.global.LD.setText(hf, hs, bf, bs) ? "OK|" : "MSG|") + ($.global.LD.lastMessage || "Done"); } catch (e) { return "ERR|" + e; }
 };
-LDP.fonts = function () {
+LDP.fontCount = function () {
     var r = LDP.ensure();
     if (r && r.indexOf("ERR|") === 0) return r;
-    try { return "OK|" + $.global.LD.fontList(); } catch (e) { return "ERR|" + e; }
+    try { return "OK|" + $.global.LD.fontCount(); } catch (e) { return "ERR|could not read the installed fonts: " + e; }
+};
+LDP.fonts = function (start, count) {
+    var r = LDP.ensure();
+    if (r && r.indexOf("ERR|") === 0) return r;
+    try { return "OK|" + $.global.LD.fontList(start, count); } catch (e) { return "ERR|could not read the installed fonts: " + e; }
 };
