@@ -18,7 +18,7 @@
 - Done when: a docked CEP panel (installed with Install.bat: no admin, no Creative Cloud) has icon buttons with
   tooltips for every action, shows and switches the child direction and automatic arrow following, shows when an
   action is running, and offers colour/size presets for new cards; the scripts keep working without it.
-- Status: active
+- Status: done
 
 ## M2b: Tidy and text import
 - Goals: G1, G3
