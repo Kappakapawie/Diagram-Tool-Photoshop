@@ -12,7 +12,7 @@ Format: `- [source, YYYY-MM-DD] item`, newest at the top.
   arrows are updated at once (events.log: "move updated N card(s)") but Photoshop only shows them after the user
   clicks a layer inside the group. Tried: app.refresh(), hide/show + select the Arrows group, selecting a layer
   inside the moved card (v4/v5, not confirmed by the user). Busy progress bar added (v5, not confirmed).
-- [user, 2026-12-01] Speed up automatic arrow updates (timings now in test/out/events.log)
+- [user, 2026-12-01] Speed up automatic arrow updates (timings now in %APPDATA%\LiveDiagram\events.log)
 - [grill, 2026-12-01] M2: Tidy button (auto-arrange flowchart/tree) and DrawDiagram text import into the panel
 - [user, 2026-12-01] Live, continuously updated diagram drawing in Photoshop: now milestone M1
 - [test run, 2026-12-01] ConnectLayers.jsx not yet tested in Photoshop

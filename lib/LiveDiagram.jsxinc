@@ -1056,7 +1056,11 @@ LD.newCard = function (m, shape, f) {
     var card = LD.buildCard(m, shape, f, note ? null : LD.cfg.headline, note ? LD.cfg.noteText : LD.cfg.body);
     card.mask = LD.newPoints();
     m.cards.push(card);
+    LD.pointProblems = [];
     LD.syncPoints(m, card);
+    LD.lastNewCard = "with " + LD.pointsDrawn(card) + " (setting: " + LD.pointNames(card.mask) + ")" +
+                     (LD.pointProblems.length ? ". PROBLEM drawing " + LD.pointProblems.join("; ") : "");
+    LD.log("new card " + card.id + " mask " + card.mask + " -> " + LD.lastNewCard);
     return card;
 };
 
@@ -1211,7 +1215,7 @@ LD.addCard = function (shape) {
         var f = LD.geo.freeSpot(c.x, c.y, s.w, s.h, LD.model.frames(m));
         LD.newCard(m, shape, f);
         ctx.deselect = true; // so the next shape click adds another card instead of changing this one
-        LD.msg("Card added.");
+        LD.msg("Card added " + LD.lastNewCard + ".");
     }, { newDoc: true });
 };
 
@@ -1423,7 +1427,9 @@ LD.togglePoint = function (i) {
     var setNew = function () {
         var cur = LD.newPoints(), next = LD.geo.maskSet(cur, i, cur.charAt(i) !== "1");
         LD.setNewPoints(next);
-        return "New cards get: " + LD.pointNames(next) + ".";
+        var back = LD.newPoints(); // read it back: proves the setting was stored
+        LD.log("new-card points " + cur + " -> " + next + " (stored: " + back + ")");
+        return "New cards get: " + LD.pointNames(back) + "." + (back !== next ? " PROBLEM: the setting could not be stored." : "");
     };
     if (!app.documents.length || !LD.hasDiagram()) { LD.msg(setNew()); return true; }
     var text = "";
@@ -1565,9 +1571,10 @@ LD.touchArrows = function (m) {
     LD.touched = did.join("+");
 };
 
-// Small event log (test/out/events.log next to the scripts) so timing problems can be seen. Kept under ~100 KB.
+// One event log for every script engine (panel, notifier, keyboard scripts): %APPDATA%\LiveDiagram\events.log
+// on Windows (Folder.userData). Kept under ~100 KB.
 LD.log = function (line) {
-    if (!LD.logFile) return;
+    if (!LD.logFile) { try { LD.logFile = new File(Folder.userData + "/LiveDiagram/events.log"); } catch (e0) { return; } }
     try {
         var f = LD.logFile;
         if (!f.parent.exists) f.parent.create();

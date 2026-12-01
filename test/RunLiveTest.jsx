@@ -247,6 +247,17 @@ var LD_QUIET = true;
             LD.setDots(true);
         });
 
+        step(tag + "new-card points setting", function () {
+            LD.setNewPoints("11111111");
+            check(tag + "setting is stored", LD.newPoints() === "11111111", LD.newPoints());
+            LD.selectNone(); LD.addCard("rect");
+            m = model();
+            var c = m.cards[m.cards.length - 1], n = 0;
+            for (var q = 0; q < 8; q++) if (c.pointIds[q] && LD.exists(c.pointIds[q])) n++;
+            check(tag + "a new card gets all 8 points when all are blue", c.mask === "11111111" && n === 8, c.mask + ", " + n + " drawn; " + LD.lastMessage);
+            LD.setNewPoints("00000010");
+        });
+
         step(tag + "global text", function () {
             LD.setText("Georgia-Bold", 24, "Georgia", 15);
             m = model();

@@ -84,6 +84,8 @@ two Ctrl+Z presses (the arrow fix, then the move). After an undo, press Fix Arro
 font, size and colour (the words are kept). The diagram data is kept in the document's File Info
 ("Instructions" field); don't edit that field.
 
+**Log:** every action and automatic update is written to `%APPDATA%\LiveDiagram\events.log` (paste that into the Explorer address bar); send it along when something behaves oddly.
+
 **Tests:** `test/NotifierSmokeTest.jsx` (run twice) checks that Photoshop runs scripts after a move;
 `test/RunLiveTest.jsx` runs every action at 72 and 144 ppi and writes `test/out/live-log.txt` plus PNGs;
 `node test/node/live-core.test.js` tests the geometry without Photoshop.

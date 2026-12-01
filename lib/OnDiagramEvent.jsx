@@ -3,7 +3,6 @@
 //@include "LiveDiagram.jsxinc"
 
 try {
-    LD.logFile = new File(File($.fileName).parent.parent + "/test/out/events.log");
     var ldEvent = "?";
     try { ldEvent = typeIDToStringID(arguments[1]) || typeIDToCharID(arguments[1]); } catch (e1) {}
     LD.onEvent(ldEvent);
