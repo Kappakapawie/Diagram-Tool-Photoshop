@@ -1,6 +1,6 @@
 # Photoshop diagram scripts
 
-Two ExtendScript (`.jsx`) scripts for drawing diagrams in Photoshop. No install, no plugins and no developer mode
+ExtendScript (`.jsx`) scripts for drawing diagrams in Photoshop. No install, no plugins and no developer mode
 needed; they run in any Photoshop from CS6 to the current version.
 
 **Run:** Photoshop → *File → Scripts → Browse…* → pick the `.jsx` file.
@@ -8,6 +8,46 @@ needed; they run in any Photoshop from CS6 to the current version.
 `C:\Program Files\Adobe\Adobe Photoshop 2026\Presets\Scripts` or
 `/Applications/Adobe Photoshop 2026/Presets/Scripts`) and restart. They then appear under *File → Scripts*, and you
 can give them a keyboard shortcut in *Edit → Keyboard Shortcuts → Application Menus → File → Scripts*.
+
+## Live diagrams: draw and keep updating on the canvas
+
+Small scripts you put on keyboard shortcuts. You draw by pressing keys and dragging things around in Photoshop;
+the scripts add cards and keep the arrows attached. Everything is plain shape and text layers, so anyone can open
+and edit the file without the scripts.
+
+| Script | What it does |
+|---|---|
+| `Diagram - Add Card (Rounded / Box / Diamond / Circle)` | Adds a card in free space: a bold headline and smaller lorem ipsum text to overwrite with the Type tool |
+| `Diagram - Add Note` | Adds a yellow text note (no border) |
+| `Diagram - Add Child` | Adds a connected card next to the selected card (select any layer inside it) |
+| `Diagram - Toggle Direction` | Children go to the right (mind maps, trees) or below (flowcharts) |
+| `Diagram - Connect` | Connects the selected cards (Ctrl/Cmd-click them in the Layers panel), in reading order |
+| `Diagram - Fix Arrows` | Re-attaches every arrow and re-fits resized cards, by hand |
+| `Diagram - Setup` / `Remove Setup` | Turns automatic arrow following on / off |
+
+**Install (no Creative Cloud app, no plugin, nothing to approve):**
+
+1. Copy this whole folder (with `lib`) into Photoshop's `Presets\Scripts` folder, e.g.
+   `C:\Program Files\Adobe\Adobe Photoshop (Beta)\Presets\Scripts\Diagram-Tool-Photoshop`, and restart Photoshop.
+   (Or skip this and run the scripts with *File → Scripts → Browse…*; shortcuts then aren't possible.)
+2. Run **File → Scripts → Diagram - Setup** once. From then on, arrows follow when you move or resize cards.
+   Run it again if you move the folder.
+3. Give the scripts keyboard shortcuts: **Edit → Keyboard Shortcuts…** → *Shortcuts For: Application Menus* →
+   open **File → Scripts** → click a script → press the keys → **Accept**. Suggestion: F2 Add Card (Rounded),
+   F3 Add Child, F4 Connect, F5 Add Note, F6 Toggle Direction, F7 Fix Arrows.
+
+**Working with it:** move cards with the Move tool or arrow keys and resize them with Free Transform (Ctrl+T) on
+the card's group; the text re-flows at its normal size instead of stretching. Edit texts with the Type tool. Delete
+a card or an arrow by deleting its layer; the rest updates on the next move or with Fix Arrows. Undoing a move takes
+two Ctrl+Z presses (the arrow fix, then the move). After an undo, press Fix Arrows if arrows look off.
+
+**Limits:** arrows are straight, edge to edge. When a card is resized, its texts are re-made at the default
+font, size and colour (the words are kept). The diagram data is kept in the document's File Info
+("Instructions" field); don't edit that field.
+
+**Tests:** `test/NotifierSmokeTest.jsx` (run twice) checks that Photoshop runs scripts after a move;
+`test/RunLiveTest.jsx` runs every action at 72 and 144 ppi and writes `test/out/live-log.txt` plus PNGs;
+`node test/node/live-core.test.js` tests the geometry without Photoshop.
 
 ## DrawDiagram.jsx: text in, diagram out
 
