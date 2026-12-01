@@ -101,3 +101,22 @@ LDP.setDots = function (on) {
     $.global.LD_QUIET = true;
     try { return ($.global.LD.setDots(on) ? "OK|" : "MSG|") + ($.global.LD.lastMessage || "Done"); } catch (e) { return "ERR|" + e; }
 };
+
+LDP.points = function () {
+    var r = LDP.ensure();
+    if (r && r.indexOf("ERR|") === 0) return r;
+    try { return "OK|" + $.global.LD.pointState(); } catch (e) { return "ERR|" + e; }
+};
+LDP.togglePoint = function (i) { return LDP.call("togglePoint", i); };
+LDP.exportPng = function () { return LDP.call("exportPng"); };
+LDP.setText = function (hf, hs, bf, bs) {
+    var r = LDP.ensure();
+    if (r && r.indexOf("ERR|") === 0) return r;
+    $.global.LD_QUIET = true;
+    try { return ($.global.LD.setText(hf, hs, bf, bs) ? "OK|" : "MSG|") + ($.global.LD.lastMessage || "Done"); } catch (e) { return "ERR|" + e; }
+};
+LDP.fonts = function () {
+    var r = LDP.ensure();
+    if (r && r.indexOf("ERR|") === 0) return r;
+    try { return "OK|" + $.global.LD.fontList(); } catch (e) { return "ERR|" + e; }
+};
