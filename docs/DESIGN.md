@@ -28,5 +28,7 @@ Vision in `README.md`.
   properties. Every action records step timings (`timing.txt` in the panel folder) to catch slow calls.
 - **Cards hold together** through Photoshop's layer linking (shape + headline + text): grabbing any part moves or
   transforms the whole card natively. Fix Arrows links older cards.
-- **Connector dots** (Diagram > Dots, on top, not linked): dragging one onto a card connects, onto empty space makes
-  a connected card; detected in the same sync that re-attaches arrows.
+- **Connection points** (Diagram > Dots > one group per card, on top, not linked): up to 8 per card, only the switched-on
+  ones exist; dragging one onto a card connects point to nearest point, onto empty space makes a connected card;
+  detected in the same sync that re-attaches arrows, by looking at the selected (dragged) point only.
+- **Global text** (fonts + sizes) per document; **Export PNG** hides the points while saving a copy.

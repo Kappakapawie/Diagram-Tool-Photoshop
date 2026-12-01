@@ -136,10 +136,14 @@ test('reading order follows the dominant axis', () => {
 test('metadata round-trips', () => {
   const m = LD.model.empty(); m.dir = 'D'; m.root = 3; m.cardsSet = 4; m.arrowsSet = 5;
   m.theme = 'Blueprint'; m.size = 'L'; m.dots = false; m.dotsSet = 6;
-  m.cards.push({ id: 10, shape: 'diamond', shapeId: 11, headId: 12, bodyId: 13, f: { x: 1, y: 2, w: 300, h: 200 }, theme: 'Dark', scale: 1.25, dotId: 14 });
-  m.cards.push({ id: 20, shape: 'note', shapeId: 21, headId: 0, bodyId: 23, f: { x: 5, y: 6, w: 7, h: 8 }, theme: 'Light', scale: 1, dotId: 0 });
+  m.points = '10100110'; m.headFont = 'Georgia-Bold'; m.headSize = 24; m.bodyFont = 'Georgia'; m.bodySize = 14;
+  m.cards.push({ id: 10, shape: 'diamond', shapeId: 11, headId: 12, bodyId: 13, f: { x: 1, y: 2, w: 300, h: 200 }, theme: 'Dark', scale: 1.25, dotId: 14,
+                 mask: '00001010', pointsSet: 40, pointIds: [0, 0, 0, 0, 41, 0, 42, 0] });
+  m.cards.push({ id: 20, shape: 'note', shapeId: 21, headId: 0, bodyId: 23, f: { x: 5, y: 6, w: 7, h: 8 }, theme: 'Light', scale: 1, dotId: 0,
+                 mask: '00000010', pointsSet: 0, pointIds: [0, 0, 0, 0, 0, 0, 0, 0] });
   m.links.push({ from: 10, to: 20, arrow: 30, color: '#1f4e8c' });
   m.links.push({ from: 20, to: 10, arrow: 31 });
+  m.links.push({ from: 10, to: 20, arrow: 32, color: '#2b3a4a', fromPort: 6, toPort: 1 });
   assert.deepStrictEqual(LD.model.parse(LD.model.serialize(m)), m);
 });
 
@@ -194,13 +198,84 @@ test('linked() sees connections in both directions; children() only outgoing', (
   assert.strictEqual(LD.model.children(m, 1).length, 1); assert.strictEqual(LD.model.children(m, 2).length, 0);
 });
 
-for (const dir of ['R', 'D']) for (const k of [0.8, 1, 1.25]) {
-  test(`dot sits centred on the ${dir === 'R' ? 'right' : 'bottom'} edge (scale ${k})`, () => {
-    const f = { x: 100, y: 50, w: 260, h: 150 }, d = G.dotFrame(f, dir, k), cx = d.x + d.w / 2, cy = d.y + d.h / 2;
-    if (dir === 'R') { assert.strictEqual(cx, 360); assert.strictEqual(cy, 125); } else { assert.strictEqual(cx, 230); assert.strictEqual(cy, 200); }
-    assert.strictEqual(d.w, 2 * Math.max(5, Math.round(LD.cfg.dotRadius * k)));
+for (const shape of SHAPES) {
+  test(`8 points sit on the ${shape} outline, in picker order`, () => {
+    const f = Object.assign({ x: 100, y: 80 }, G.sizeFor(shape)), cx = f.x + f.w / 2, cy = f.y + f.h / 2;
+    for (let i = 0; i < 8; i++) {
+      const p = G.pointPos(f, shape, i), g = G.GRID[i];
+      if (shape !== 'round' && shape !== 'note' || !(g[0] && g[1])) assert(onOutline(f, shape === 'note' ? 'rect' : shape === 'round' ? 'rect' : shape, p.x, p.y) < 0.6, `point ${i} off the outline`);
+      // outward direction matches the grid
+      if (g[0]) assert(Math.sign(p.x - cx) === g[0], `point ${i} x side`); else assert(Math.abs(p.x - cx) < 0.01, `point ${i} centred x`);
+      if (g[1]) assert(Math.sign(p.y - cy) === g[1], `point ${i} y side`); else assert(Math.abs(p.y - cy) < 0.01, `point ${i} centred y`);
+    }
   });
 }
+
+test('rounded corner points sit on the corner arc', () => {
+  const f = { x: 0, y: 0, w: 260, h: 150 }, r = LD.cfg.radius, p = G.pointPos(f, 'round', 0, r);
+  assert(Math.abs(Math.hypot(p.x - r, p.y - r) - r) < 0.01);
+});
+
+test('point frames are centred on the point and scale with the card', () => {
+  const f = { x: 0, y: 0, w: 260, h: 150 }, a = G.pointFrame(f, 'rect', 6, 1), b = G.pointFrame(f, 'rect', 6, 1.25);
+  assert.strictEqual(a.x + a.w / 2, 130); assert.strictEqual(a.y + a.h / 2, 150); assert(b.w > a.w);
+});
+
+test('nearest point: among switched-on points, or all 8 when none are on', () => {
+  const f = { x: 0, y: 0, w: 260, h: 150 };
+  assert.strictEqual(G.nearestPoint(f, 'rect', 5, 5, []), 0);
+  assert.strictEqual(G.nearestPoint(f, 'rect', 5, 5, [4, 6]), 6);
+  assert.strictEqual(G.nearestPoint(f, 'rect', 250, 70, [3, 4]), 4);
+});
+
+test('masks: list and set', () => {
+  assert.deepStrictEqual(G.maskList('10000011'), [0, 6, 7]);
+  assert.strictEqual(G.maskSet('00000010', 4, true), '00001010');
+  assert.strictEqual(G.maskSet('00001010', 6, false), '00001000');
+  assert.strictEqual(LD.cfg.newPoints, '00000010', 'new cards: bottom only');
+});
+
+test('picker: on for all if any is off, else off except where used', () => {
+  let r = G.togglePoints([{ mask: '00000010' }, { mask: '00000000' }], 6);
+  assert.deepStrictEqual(r.masks, ['00000010', '00000010']);
+  r = G.togglePoints([{ mask: '00000010', used: [0, 0, 0, 0, 0, 0, 1, 0] }, { mask: '00000010' }], 6);
+  assert.deepStrictEqual(r.masks, ['00000010', '00000000']); assert.strictEqual(r.kept, 1);
+  assert.deepStrictEqual(G.pickerState(['00000010', '00001010']).slice(4, 7), ['mixed', 'off', 'on']);
+});
+
+const PAIRS = [[6, 1], [4, 3], [2, 5], [0, 7], [6, 6], [1, 4]];
+for (const [ia, ib] of PAIRS) for (const where of [[500, 0], [0, 400], [500, 400], [-500, -400]]) {
+  test(`route from point ${ia} to point ${ib} (target at ${where}): right angles, ends at the points`, () => {
+    const a = { x: 0, y: 0, w: 260, h: 150 }, b = { x: where[0], y: where[1], w: 260, h: 150 };
+    const pts = G.routePoints(a, 'round', ia, b, 'round', ib, []), s0 = pts[0], e = pts[pts.length - 1];
+    assert(rightAngled(pts), 'not right-angled: ' + JSON.stringify(pts));
+    const P = G.pointPos(a, 'round', ia), Q = G.pointPos(b, 'round', ib);
+    assert(Math.abs(s0[0] - P.x) < 0.01 && Math.abs(s0[1] - P.y) < 0.01, 'start not at point');
+    assert(Math.hypot(e[0] - Q.x, e[1] - Q.y) <= LD.cfg.arrowGap + 0.01, 'end not at point');
+  });
+}
+
+test('route between points goes around a card in the way', () => {
+  const a = { x: 0, y: 0, w: 260, h: 150 }, b = { x: 800, y: 0, w: 260, h: 150 }, wall = { x: 400, y: -40, w: 200, h: 230 };
+  const pts = G.routePoints(a, 'rect', 4, b, 'rect', 3, [wall]);
+  assert.strictEqual(G.routeHits(pts, [wall]), 0, JSON.stringify(pts));
+});
+
+test('diagrams from spec 004 (one dot per card) load as "right point on"', () => {
+  const old = ['LIVEDIAGRAM v1', 'dir R', 'sets 3 4 5 6', 'card 10 round 11 12 13 1 2 260 150 Light 1 77'].join('\n');
+  const c = LD.model.parse(old).cards[0];
+  assert.strictEqual(c.mask, '00001000'); assert.strictEqual(c.dotId, 77);
+  const older = ['LIVEDIAGRAM v1', 'card 10 round 11 12 13 1 2 260 150'].join('\n');
+  assert.strictEqual(LD.model.parse(older).cards[0].mask, LD.cfg.newPoints);
+});
+
+test('pointUsed / pointOfLayer', () => {
+  const m = LD.model.empty();
+  m.cards.push({ id: 10, shape: 'rect', shapeId: 11, headId: 12, bodyId: 13, f: { x: 0, y: 0, w: 1, h: 1 }, pointIds: [0, 0, 0, 0, 0, 0, 55, 0] });
+  m.links.push({ from: 10, to: 20, arrow: 1, fromPort: 6, toPort: 2 });
+  assert(LD.model.pointUsed(m, m.cards[0], 6)); assert(!LD.model.pointUsed(m, m.cards[0], 4));
+  assert.strictEqual(LD.model.pointOfLayer(m, 55).index, 6); assert.strictEqual(LD.model.cardOfLayer(m, 55).id, 10);
+});
 
 for (const shape of SHAPES) {
   test(`drop target: inside / outside a ${shape}, never the dot's own card`, () => {

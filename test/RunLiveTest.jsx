@@ -178,50 +178,80 @@ var LD_QUIET = true;
             LD.setStyle("Light", "M");
         });
 
-        step(tag + "connector dots", function () {
+        step(tag + "connection points", function () {
             m = model();
-            var allDots = true, i;
+            var i, k, ok = true;
             for (i = 0; i < m.cards.length; i++) {
-                var c = m.cards[i], df = LD.frameOf(c.dotId), dw = LD.geo.dotFrame(c.f, m.dir, c.scale);
-                if (!df || Math.abs(df.x - dw.x) > 1 || Math.abs(df.y - dw.y) > 1) allDots = false;
+                var ids0 = m.cards[i].pointIds || [];
+                for (k = 0; k < 8; k++) if ((k === 6) !== !!(ids0[k] && LD.exists(ids0[k])) && !LD.model.pointUsed(m, m.cards[i], k)) ok = false;
             }
-            check(tag + "every card has a dot in place", allDots);
-            function dragDot(card, x, y) { // like dragging the dot with the Move tool, then the notifier
-                var d = LD.frameOf(card.dotId);
-                LD.layerById(card.dotId).translate(new UnitValue(x - (d.x + d.w / 2), "px"), new UnitValue(y - (d.y + d.h / 2), "px"));
+            check(tag + "new cards have only a bottom point", ok);
+            function placed(c, k) { var f = LD.frameOf(c.pointIds[k]), w = LD.geo.pointFrame(c.f, c.shape, k, c.scale, Math.round(LD.cfg.radius * c.scale)); return f && Math.abs(f.x - w.x) <= 1 && Math.abs(f.y - w.y) <= 1; }
+            function dragPoint(card, k, x, y) { // like the Move tool: the dragged point is selected, then the notifier runs
+                var id = card.pointIds[k], d = LD.frameOf(id);
+                LD.selectIds([id]);
+                LD.layerById(id).translate(new UnitValue(x - (d.x + d.w / 2), "px"), new UnitValue(y - (d.y + d.h / 2), "px"));
+                LD.selectIds([id]);
                 LD.onEvent("move");
             }
-            function centre(c) { return [c.f.x + c.f.w / 2, c.f.y + c.f.h / 2]; }
-            function hasLink(mm, a, b) { for (var k = 0; k < mm.links.length; k++) if (mm.links[k].from === a && mm.links[k].to === b) return mm.links[k]; return null; }
-            var dia = LD.model.card(m, ids.diamond), note = LD.model.card(m, ids.note), links0 = m.links.length, p = centre(note);
-            dragDot(dia, p[0], p[1]);
-            m = model(); dia = LD.model.card(m, ids.diamond);
-            check(tag + "drop dot on a card makes an arrow from it", hasLink(m, ids.diamond, ids.note) !== null && m.links.length === links0 + 1, m.links.length + " links");
-            var df2 = LD.frameOf(dia.dotId), dw2 = LD.geo.dotFrame(dia.f, m.dir, dia.scale);
-            check(tag + "dot jumps back", Math.abs(df2.x - dw2.x) <= 1 && Math.abs(df2.y - dw2.y) <= 1);
-            check(tag + "arrow of the drop is drawn", LD.exists(hasLink(m, ids.diamond, ids.note).arrow));
-            p = centre(LD.model.card(m, ids.note)); dragDot(dia, p[0], p[1]);
-            check(tag + "drop on a connected card adds nothing", model().links.length === links0 + 1);
-            var nCards = model().cards.length, spot = LD.geo.freeSpot(300, 900, 260, 150, LD.model.frames(model()));
-            dragDot(LD.model.card(model(), ids.note), spot.x + 130, spot.y + 75);
+            function linkOf(mm, a, b) { for (var q = 0; q < mm.links.length; q++) if (mm.links[q].from === a && mm.links[q].to === b) return mm.links[q]; return null; }
+            // picker on two selected cards
+            LD.selectIds([ids.diamond, ids.note]); LD.togglePoint(4);
             m = model();
-            var made = m.cards[m.cards.length - 1];
-            check(tag + "drop on empty space makes a new connected card", m.cards.length === nCards + 1 && hasLink(m, ids.note, made.id) !== null, m.cards.length + " cards");
-            check(tag + "new card is where the dot was dropped", Math.abs(made.f.x + made.f.w / 2 - (spot.x + 130)) <= 3 && Math.abs(made.f.y + made.f.h / 2 - (spot.y + 75)) <= 3);
-            LD.layerById(ids.diamond).translate(new UnitValue(40, "px"), new UnitValue(30, "px"));
+            check(tag + "picker switches a point on for the selected cards", LD.model.card(m, ids.diamond).mask.charAt(4) === "1" && LD.model.card(m, ids.note).mask.charAt(4) === "1");
+            LD.selectIds([ids.diamond, ids.note]);
+            check(tag + "picker state for the panel", /sel=2/.test(LD.pointState()) && LD.pointState().split("pts=")[1].split(",")[4] === "on", LD.pointState());
+            LD.togglePoint(4);
+            m = model();
+            check(tag + "picker switches it off again", LD.model.card(m, ids.diamond).mask.charAt(4) === "0" && !LD.model.card(m, ids.diamond).pointIds[4]);
+            LD.selectIds([ids.note]); LD.togglePoint(1); // the note gets a top point too
+            // drag the diamond's bottom point near the note's top point
+            m = model();
+            var dia = LD.model.card(m, ids.diamond), note = LD.model.card(m, ids.note), links0 = m.links.length;
+            var top = LD.geo.pointPos(note.f, note.shape, 1);
+            dragPoint(dia, 6, top.x + 5, top.y + 8);
+            m = model(); var l = linkOf(m, ids.diamond, ids.note);
+            check(tag + "drag point onto a card: arrow from that point", l !== null && l.fromPort === 6, l ? l.fromPort + " -> " + l.toPort : "no link");
+            check(tag + "arrow ends at the switched-on point nearest the drop", l && l.toPort === 1);
+            check(tag + "the dragged point jumps back", placed(LD.model.card(m, ids.diamond), 6));
+            check(tag + "arrow is drawn", l && LD.exists(l.arrow));
+            // switching off a used point keeps it
+            LD.selectIds([ids.diamond]); LD.togglePoint(6);
+            m = model();
+            check(tag + "a used point can't be switched off", LD.exists(LD.model.card(m, ids.diamond).pointIds[6]) && /kept/.test(LD.lastMessage), LD.lastMessage);
+            // empty-space drop
+            var nCards = m.cards.length, spot = LD.geo.freeSpot(300, 900, 260, 150, LD.model.frames(m));
+            dragPoint(LD.model.card(m, ids.note), 6, spot.x + 130, spot.y + 75);
+            m = model(); var made = m.cards[m.cards.length - 1], l2 = linkOf(m, ids.note, made.id);
+            check(tag + "drop on empty space: new connected card", m.cards.length === nCards + 1 && l2 && l2.fromPort === 6, m.cards.length + " cards");
+            // the chosen points survive a move and a shape change
+            LD.layerById(ids.note).translate(new UnitValue(60, "px"), new UnitValue(20, "px"));
             LD.onEvent("move");
-            m = model(); dia = LD.model.card(m, ids.diamond);
-            var df3 = LD.frameOf(dia.dotId), dw3 = LD.geo.dotFrame(dia.f, m.dir, dia.scale);
-            check(tag + "dot follows a moved card (no new arrow)", Math.abs(df3.x - dw3.x) <= 1 && Math.abs(df3.y - dw3.y) <= 1 && m.links.length === links0 + 2);
-            LD.setDirection("D");
-            m = model(); dia = LD.model.card(m, ids.diamond);
-            var df4 = LD.frameOf(dia.dotId);
-            check(tag + "direction below puts dots on the bottom edge", Math.abs(df4.y + df4.h / 2 - (dia.f.y + dia.f.h)) <= 1);
-            LD.setDirection("R");
+            m = model(); note = LD.model.card(m, ids.note); l = linkOf(m, ids.diamond, ids.note);
+            check(tag + "points follow a moved card", placed(note, 1) && placed(note, 6));
+            check(tag + "arrow keeps its points after a move", l.fromPort === 6 && l.toPort === 1);
+            LD.selectIds([ids.note]); LD.addCard("circle");
+            m = model(); l = linkOf(m, ids.diamond, ids.note); note = LD.model.card(m, ids.note);
+            check(tag + "arrow keeps its points after a shape change", l.fromPort === 6 && l.toPort === 1 && placed(note, 1));
             LD.setDots(false);
-            check(tag + "hide dots", model().dots === false && LD.layerById(model().dotsSet).visible === false);
+            check(tag + "hide points", LD.layerById(model().dotsSet).visible === false);
             LD.setDots(true);
-            check(tag + "show dots", model().dots === true && LD.layerById(model().dotsSet).visible === true);
+        });
+
+        step(tag + "global text", function () {
+            LD.setText("Georgia-Bold", 24, "Georgia", 15);
+            m = model();
+            var c = m.cards[0], t = LD.layerById(c.headId).textItem, px = t.size.as("pt") * doc.resolution / 72;
+            check(tag + "document text settings stored", m.headFont === "Georgia-Bold" && m.headSize === 24 && m.bodySize === 15);
+            check(tag + "every card's headline uses them", t.font === "Georgia-Bold" && Math.abs(px - 24 * c.scale) < 0.8, t.font + " " + px.toFixed(1));
+            LD.setText(LD.cfg.headFont, LD.cfg.headSize, LD.cfg.bodyFont, LD.cfg.bodySize);
+        });
+
+        step(tag + "export png", function () {
+            var f = new File(outDir + "/export-" + res + ".png");
+            if (f.exists) f.remove();
+            check(tag + "export writes a png", LD.exportPng(f) === true && f.exists);
+            check(tag + "points visible again after export", LD.layerById(model().dotsSet).visible === true);
         });
 
         step(tag + "flip arrows", function () {

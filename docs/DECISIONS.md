@@ -57,3 +57,9 @@ drag, but they see a moved layer: each card gets an unlinked dot layer; a dot mo
 card stayed is a drop (arrow to the card under it, or a new connected card), then the dot is put back. Flip fixes
 directions; shape buttons change selected cards ("Add / change"), and a new card is left unselected so repeated
 clicks keep adding.
+
+## 0012: Chosen connection points instead of one dot (or eight everywhere)
+The user wants arrows between specific sides, but no clutter, and hover can't be detected by scripts. Cards have up
+to 8 points, only switched-on ones exist (default bottom), chosen with a 3x3 picker for the selected cards or for
+new cards; points used by arrows can't be switched off. Links remember start and end points; drag detection only
+looks at the dragged (selected) point, so it stays fast. "Children go" is removed (Add child goes right).
