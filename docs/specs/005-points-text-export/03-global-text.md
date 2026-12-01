@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
 
 # 03: Global headline / text font and size
@@ -9,6 +9,7 @@ Milestone M6 - goal G1.
 changing them rebuilds every card's texts; S/M/L still scales.
 
 - [ ] All cards re-flow on change; words, frames, links, colours kept.
-- [ ] Node test: settings round-trip.
+- [x] Node test: settings round-trip.
 
 ## Comments
+- 2026-12-01: Built; Photoshop check in RunLiveTest.

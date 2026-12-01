@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: in-progress
 Blocked by: 01
 
 # 02: Drag between points (right-angled routes from chosen points)
@@ -10,6 +10,7 @@ point nearest to the drop (or nearest outline point); empty space makes a new co
 at the chosen points, right-angled, avoiding cards; kept through moves, resizes and shape changes.
 
 - [ ] Drops store both points; arrows end there.
-- [ ] Node tests: nearest point, routes for point pairs.
+- [x] Node tests: nearest point, routes for point pairs.
 
 ## Comments
+- 2026-12-01: Built (routes with detours, reversals and end-jogs avoided); Node tests pass; Photoshop checks in RunLiveTest; needs the manual drag check.
