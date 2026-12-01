@@ -47,3 +47,10 @@
   one (cards move with them, arrows follow), connected like cards, coloured per section and collapsed/expanded;
   all from the panel and from scripts.
 - Status: planned (parked 2026-12-01: the user meant a per-card container; see M3)
+
+## M5: Faster editing on the canvas
+- Goals: G1, G2, G3
+- Done when: dragging a card's connector dot onto another card makes an arrow (onto empty space: a new connected
+  card); the shape buttons change selected cards instead of adding; a Flip button reverses selected arrows; dots
+  can be hidden.
+- Status: active
