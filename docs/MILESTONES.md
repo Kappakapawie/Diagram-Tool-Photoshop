@@ -55,10 +55,10 @@
   can be hidden.
 - Status: active
 
-## M6: Eight connection points, global text, export
+## M6: Connection points, global text, export
 - Goals: G1, G2, G3
-- Done when: every card has 8 evenly spaced connection points that arrows start from and attach to (drop
-  nearest point); one global headline/text size and font (installed fonts) per document re-flows all cards; the
+- Done when: cards have up to 8 connection points chosen with a 3x3 picker (default bottom; used points stay),
+  arrows start from and attach to them (drop nearest); one global headline/text size and font re-flows all cards; the
   panel drops "Children go", renames "Arrows follow" to "Keep arrows attached", and has Export (clean PNG) next to
   a Show points switch.
 - Status: planned (spec 005 waiting for approval; M5 still being verified)
