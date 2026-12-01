@@ -22,5 +22,5 @@ Vision in `README.md`.
 - **Right-angled arrows:** routes are straight, L (sideways then into the target's top/bottom), L (down then
   sideways), Z or U shaped, and the first one that crosses no other card is used. The notifier also listens to
   layer selection as an extra trigger, and logs what it did to test/out/events.log.
-- **Busy feedback:** every action runs inside Photoshop's own progress bar (`app.doProgress`), so the user sees
-  that Photoshop is working; its Cancel button is ignored so the diagram never ends up half-updated.
+- **Busy feedback** comes from the panel (spinner, disabled buttons). Photoshop's progress bar is not used: it is
+  suspected of triggering the "Waiting for printer connection" pop-up; the panel's Check button times the suspects.

@@ -33,3 +33,8 @@ measure once how Photoshop scales paragraph text boxes at that resolution.
 The user wants only 90-degree connector lines (sketch: out of the side, then down into the target's top). Arrows
 are routed as straight/L/Z/U polylines and pick the first route that crosses no other card, replacing the straight
 edge-to-edge lines of spec 001.
+
+## 0008: No Photoshop progress bar; nothing may need Windows settings
+The printer pop-up came back once actions ran inside app.doProgress. The user wants no Windows settings changes, so
+the progress bar is dropped (the panel shows its own busy state) and the panel's Check button times every suspect
+step to find the cause if it remains.

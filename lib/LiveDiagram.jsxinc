@@ -674,9 +674,9 @@ LD.run = function (title, fn, opts) {
     $.global.LD_BUSY = true; // our own deletes/creates must never trigger the notifier handler mid-action
     var t0 = new Date().getTime();
     try {
-        // Photoshop's own progress bar shows the user it is busy (it appears once a task takes more than a moment)
-        try { app.doProgress("Diagram: " + (opts.busyText || title) + "...", "LD.history()"); } catch (eP) { if (!LD.ctx.ran) LD.history(); }
-        if (!LD.ctx.ran) LD.history();
+        // No app.doProgress here: suspected of bringing back the "Waiting for printer connection" pop-up (user report).
+        // The panel shows its own busy spinner instead.
+        LD.history();
     } finally {
         $.global.LD_BUSY = wasBusy;
         app.preferences.rulerUnits = oldRuler;
@@ -694,12 +694,6 @@ LD.history = function () {
     app.activeDocument.suspendHistory(LD.ctx.title, "LD.inner()");
 };
 
-// Moves the progress bar; a click on its Cancel button is ignored, because stopping halfway would leave arrows
-// and the saved diagram data out of step.
-LD.progress = function (done, total, text) {
-    try { if (text) app.changeProgressText(text); } catch (e1) {}
-    try { app.updateProgress(done, total); } catch (e2) {}
-};
 
 LD.inner = function () {
     var ctx = LD.ctx;
@@ -801,7 +795,7 @@ LD.sync = function (m, all) {
     }
     for (i = 0; i < m.links.length; i++) {
         var l = m.links[i];
-        if (all || changed[l.from] || changed[l.to]) { LD.drawArrow(m, l); LD.progress(i + 1, m.links.length, "Diagram: updating arrows..."); }
+        if (all || changed[l.from] || changed[l.to]) LD.drawArrow(m, l);
     }
     if (all) { // keep the Layers panel readable: card groups are named after their headline
         for (i = 0; i < m.cards.length; i++) {

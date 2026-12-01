@@ -24,10 +24,33 @@ LDP.init = function (extPath) {
 
 LDP.ensure = function () { return LDP.loaded() ? "" : LDP.init(); };
 
+// Check = diagnosis. Times each step that could make Photoshop ask the printer ("Waiting for printer
+// connection"); a step that waited shows up as seconds instead of milliseconds. Undoes what it changes.
 LDP.check = function () {
     var r = LDP.ensure();
     if (r && r.indexOf("ERR|") === 0) return r;
-    return "OK|Photoshop " + app.version + " - core loaded";
+    var out = [], slow = [];
+    function step(name, fn) {
+        var t0 = new Date().getTime(), note = "";
+        try { fn(); } catch (e) { note = " (error: " + e + ")"; }
+        var ms = new Date().getTime() - t0;
+        out.push(name + " " + ms + " ms" + note);
+        if (ms > 700) slow.push(name);
+    }
+    if (app.documents.length) {
+        var doc = app.activeDocument, old = "";
+        step("read File Info", function () { old = String(doc.info.instructions); });
+        step("write File Info", function () { doc.info.instructions = old; });
+        step("history step", function () { doc.suspendHistory("Live Diagram check", "1"); });
+        step("refresh", function () { app.refresh(); });
+    } else out.push("(open a document to test File Info)");
+    step("progress bar", function () { app.doProgress("Live Diagram check...", "1"); });
+    var report = "Photoshop " + app.version + " - core loaded. " + out.join(", ") + ".";
+    try {
+        var f = new File(LDP.root + "/check.txt");
+        f.open("w"); f.write(report + "\n"); f.close();
+    } catch (e2) {}
+    return (slow.length ? "MSG|Slow (printer?): " + slow.join(", ") + ". " : "OK|") + report;
 };
 
 // Runs a core action without pop-ups and returns "OK|text", "MSG|text" (the action said why it didn't run)
