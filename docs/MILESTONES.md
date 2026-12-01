@@ -40,3 +40,10 @@
   - Linked vs embedded smart objects (shared card templates that update everywhere).
 - Done when: _TBD_ (after the prototype)
 - Status: planned
+
+## M4: Section frames
+- Goals: G1, G2, G3
+- Done when: titled section frames hold cards (explicit membership), auto-fit around their cards, can be dragged as
+  one (cards move with them, arrows follow), connected like cards, coloured per section and collapsed/expanded;
+  all from the panel and from scripts.
+- Status: active
