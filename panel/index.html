@@ -39,11 +39,8 @@
   .picker button.on, .picker button.on:hover:not(:disabled) { background: var(--btn-on); }
   .picker button.on:hover:not(:disabled) { filter: brightness(1.15); }
   .picker button.mixed { background: linear-gradient(135deg, var(--btn-on) 50%, var(--btn) 50%); }
-  .picker button .lock { position: absolute; left: 2px; top: 1px; width: 18px; height: 18px; fill: rgba(0,0,0,.35); display: none; }
-  .picker button.used .lock { display: block; }
   .picker button .dot { position: absolute; left: 7px; top: 7px; width: 8px; height: 8px; border-radius: 50%; background: #fff; display: none; }
-  .picker button.has .dot { display: block; }
-  .picker button.some .dot { display: block; opacity: .55; }
+  .picker button.used .dot { display: block; }
   .picker button.used { cursor: not-allowed; }
   .legend { color: var(--muted); font-size: 10px; line-height: 1.35; }
   .legend b { display: inline-block; width: 9px; height: 9px; border-radius: 2px; vertical-align: -1px; margin-right: 3px; }
@@ -95,7 +92,7 @@
     </div>
     <div>
       <div class="pickhint" id="pickhint">For new cards.</div>
-      <div class="legend"><b style="background:var(--btn-on)"></b>point &nbsp;<b style="background:var(--btn)"></b>no point<br>&#9679; on the card &nbsp;&#128274; locked (arrow)</div>
+      <div class="legend"><b style="background:var(--btn-on)"></b>point &nbsp;<b style="background:var(--btn)"></b>no point<br>&#9679; connected (locked)</div>
     </div>
   </div>
 
@@ -183,12 +180,11 @@
     b = document.querySelectorAll("#picker button[data-pt]");
     for (i = 0; i < b.length; i++) {
       var k = +b[i].dataset.pt, st = state.pts[k] || "off", ex = (state.ex || [])[k];
-      if (!b[i].firstChild) b[i].innerHTML = '<svg class="lock" viewBox="0 0 24 24"><path d="M7 10V7a5 5 0 0 1 10 0v3h1.5v11h-13V10Zm2 0h6V7a3 3 0 0 0-6 0Z"/></svg><span class="dot"></span>';
+      if (!b[i].firstChild) b[i].innerHTML = '<span class="dot"></span>';
       var cls = st === "on" ? "on" : st === "mixed" ? "mixed" : "";
-      if (state.sel) cls += ex === "2" ? " has" : ex === "1" ? " some" : "";
-      if (state.sel && state.use[k] === "1") cls += " used";
+      if (state.sel && state.use[k] === "1") cls += " used"; // dot = an arrow is connected there (locked)
       b[i].className = cls;
-      b[i].title = LABELS[k] + (state.use[k] === "1" && state.sel ? " - locked: an arrow uses it" : st === "on" ? (state.sel ? " - click to remove" : " - new cards get it (click: they don't)") : (state.sel ? " - click to add" : " - new cards don't get it (click: they do)"));
+      b[i].title = LABELS[k] + (state.use[k] === "1" && state.sel ? " - connected, so it's locked (delete the arrow's layer to unlock)" : st === "on" ? (state.sel ? " - click to remove" : " - new cards get it (click: they don't)") : (state.sel ? " - click to add" : " - new cards don't get it (click: they do)"));
     }
     document.getElementById("pickhint").textContent = state.sel ? "For the " + state.sel + " selected card" + (state.sel === 1 ? "" : "s") + "." : "For new cards. Select cards to change theirs.";
     document.getElementById("dots").textContent = state.dots ? "Toggle points (hide)" : "Toggle points (show)";
@@ -265,7 +261,7 @@
   document.getElementById("picker").onclick = function (e) {
     var b = e.target.closest("button[data-pt]");
     if (!b) return;
-    if (b.classList.contains("used")) { show("This point is locked: an arrow uses it. Disconnect it first (delete the arrow's layer).", ""); return; }
+    if (b.classList.contains("used")) { show("This point is connected, so it's locked. Disconnect it first (delete the arrow's layer).", ""); return; }
     var k = +b.dataset.pt, was = state.pts[k];
     state.pts[k] = was === "on" ? "off" : "on"; // show the new colour at once; the refresh after the action confirms it
     paint();

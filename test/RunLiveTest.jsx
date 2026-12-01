@@ -43,6 +43,8 @@ var LD_QUIET = true;
     }
     var pxScale = 1;
 
+    var oldNewPoints = LD.newPoints();
+    LD.setNewPoints("00000010"); // the test expects the default; restored at the end
     var oldRuler = app.preferences.rulerUnits;
     var resList = [72, 144];
     for (var ri = 0; ri < resList.length; ri++) {
@@ -316,6 +318,7 @@ var LD_QUIET = true;
         try { doc.close(SaveOptions.DONOTSAVECHANGES); } catch (e) {}
     }
     app.preferences.rulerUnits = oldRuler;
+    LD.setNewPoints(oldNewPoints);
     log.push("");
     log.push(fails ? fails + " FAILED" : "ALL PASSED");
     var f = new File(outDir + "/live-log.txt"); f.encoding = "UTF-8"; f.open("w"); f.write(log.join("\n") + "\n"); f.close();

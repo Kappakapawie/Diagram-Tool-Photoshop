@@ -1054,7 +1054,7 @@ LD.pointDrop = function (c, i) {
 LD.newCard = function (m, shape, f) {
     var note = shape === "note";
     var card = LD.buildCard(m, shape, f, note ? null : LD.cfg.headline, note ? LD.cfg.noteText : LD.cfg.body);
-    card.mask = m.points || LD.cfg.newPoints;
+    card.mask = LD.newPoints();
     m.cards.push(card);
     LD.syncPoints(m, card);
     return card;
@@ -1406,24 +1406,30 @@ LD.state = function () {
             "bf=" + (m ? m.bodyFont : (nd.bodyFont || LD.cfg.bodyFont)), "bs=" + (m ? m.bodySize : (nd.bodySize || LD.cfg.bodySize))].join(";");
 };
 
+// Which points new cards get: ONE Photoshop-wide setting (all documents, the panel and the keyboard scripts),
+// kept after a restart. Default: bottom only.
+LD.NEWPOINTS_KEY = "LiveDiagramNewPoints-7f3a";
+LD.newPoints = function () {
+    try { var v = app.getCustomOptions(LD.NEWPOINTS_KEY).getString(LD.S("mask")); if (/^[01]{8}$/.test(v)) return v; } catch (e) {}
+    return LD.cfg.newPoints;
+};
+LD.setNewPoints = function (mask) {
+    try { var d = new ActionDescriptor(); d.putString(LD.S("mask"), mask); app.putCustomOptions(LD.NEWPOINTS_KEY, d, true); } catch (e) {}
+};
+
 // Point picker click on point i: for the selected cards, or (nothing selected) for cards made from now on.
 LD.togglePoint = function (i) {
     i = Math.max(0, Math.min(7, Math.round(i)));
-    if (!app.documents.length || !LD.hasDiagram()) {
-        $.global.LD_NEW = $.global.LD_NEW || {};
-        var cur = $.global.LD_NEW.points || LD.cfg.newPoints;
-        $.global.LD_NEW.points = LD.geo.maskSet(cur, i, cur.charAt(i) !== "1");
-        LD.msg("New cards: " + LD.pointNames($.global.LD_NEW.points) + ".");
-        return true;
-    }
+    var setNew = function () {
+        var cur = LD.newPoints(), next = LD.geo.maskSet(cur, i, cur.charAt(i) !== "1");
+        LD.setNewPoints(next);
+        return "New cards get: " + LD.pointNames(next) + ".";
+    };
+    if (!app.documents.length || !LD.hasDiagram()) { LD.msg(setNew()); return true; }
     var text = "";
     var ok = LD.run("Connection Points", function (m, ctx) {
         var sel = LD.selectedCards(m, ctx.sel), k;
-        if (!sel.length) {
-            m.points = LD.geo.maskSet(m.points || LD.cfg.newPoints, i, String(m.points || LD.cfg.newPoints).charAt(i) !== "1");
-            text = "New cards: " + LD.pointNames(m.points) + ".";
-            return;
-        }
+        if (!sel.length) { text = setNew(); return; }
         var input = [], lockedAll = true;
         for (k = 0; k < sel.length; k++) {
             var used = [];
@@ -1477,7 +1483,7 @@ LD.pointState = function () {
             }
         }
         for (i = 0; i < 8; i++) ex[i] = ex[i] === 0 ? 0 : ex[i] === sel.length ? 2 : 1; // 0 none, 1 some, 2 all cards have it
-    } else masks.push(m ? (m.points || LD.cfg.newPoints) : (nd.points || LD.cfg.newPoints));
+    } else masks.push(LD.newPoints());
     return "sel=" + sel.length + ";pts=" + LD.geo.pickerState(masks).join(",") + ";use=" + use.join(",") + ";ex=" + ex.join(",");
 };
 

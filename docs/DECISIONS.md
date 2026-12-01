@@ -80,3 +80,9 @@ ExtendScript engine; the notifier fired during its action (in the main engine, w
 loaded the old diagram data and removed the new points; and LD.exists accepted stale ids. Now LD.run sets a busy
 flag in Photoshop's shared custom options (60 s expiry) that the notifier respects, and a layer only exists if
 Photoshop returns exactly that id.
+
+## 0016: New-card points are one Photoshop-wide setting; a dot means connected
+Corrects 0013/0014 after the user's explanation: with nothing selected, blue squares are the points every new card
+gets, for all documents, the panel and the keyboard scripts (stored in Photoshop's persistent custom options; it was
+per document and per script engine, so new cards sometimes got only the default). With a card selected, blue = it
+has a point there; a dot inside a square appears only when an arrow is connected to that point (locked).
