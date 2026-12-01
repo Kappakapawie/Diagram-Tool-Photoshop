@@ -2,6 +2,7 @@
 
 Format: `- [source, YYYY-MM-DD] item`, newest at the top.
 
+- [grill, 2026-12-01] Possible fix for the open display problem: panel-driven arrow following (user chose buttons only for M2)
 - [user, 2026-12-01] OPEN PROBLEM (blocks closing ticket 06 / G2): after moving a card by its group (folder), the
   arrows are updated at once (events.log: "move updated N card(s)") but Photoshop only shows them after the user
   clicks a layer inside the group. Tried: app.refresh(), hide/show + select the Arrows group, selecting a layer

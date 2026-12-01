@@ -1,6 +1,6 @@
 # Milestones
 
-## M1: Core live-drawing panel
+## M1: Core live-drawing scripts
 - Goals: G1, G2, G3
 - Done when:
   - Installs by copying files only (no Creative Cloud app) and runs in Photoshop (Beta) and Photoshop 2025/2026;
@@ -11,12 +11,19 @@
     maps/trees, down for flowcharts), stacked next to its siblings without overlapping.
   - "Connect" links the selected cards with an arrow.
   - Arrows follow when cards are moved or resized; card text re-fits after a resize.
+- Status: done (except the open display problem in BACKLOG, ticket 06)
+
+## M2: Button panel
+- Goals: G1, G3
+- Done when: a docked CEP panel (installed with Install.bat: no admin, no Creative Cloud) has icon buttons with
+  tooltips for every action, shows and switches the child direction and automatic arrow following, shows when an
+  action is running, and offers colour/size presets for new cards; the scripts keep working without it.
 - Status: active
 
-## M2: Tidy and text import
+## M2b: Tidy and text import
 - Goals: G1, G3
 - Done when: a "Tidy" action re-arranges a flowchart or tree neatly; the DrawDiagram text syntax can be imported
-  into a live diagram; optional CEP button panel over the same scripts.
+  into a live diagram.
 - Status: planned
 
 ## M3: Cards as smart objects (later; feasibility first)

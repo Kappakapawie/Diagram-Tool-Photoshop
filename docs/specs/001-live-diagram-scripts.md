@@ -3,7 +3,7 @@ Blocked by: None
 
 # 001: Live diagram scripts (cards, children, connections, arrows that follow)
 
-- Milestone: **M1: Core live-drawing panel**
+- Milestone: **M1: Core live-drawing scripts**
 - Goals: **G1** fast adding, **G2** arrows never break, **G3** stays editable
 - Decisions: 0004 (placeholder cards, no status), 0005 (ExtendScript + notifiers, no Creative Cloud; supersedes 0003)
 
