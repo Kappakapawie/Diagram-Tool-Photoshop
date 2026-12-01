@@ -21,10 +21,11 @@ again after updating; it replaces the old version. **`Uninstall.bat`** removes i
 
 | Panel | What it does |
 |---|---|
-| **Add** row | Rounded card, box, diamond, circle, note (hover for tooltips) |
-| **Build** row | Add child (connected card next to the selected one), connect selected cards, fix arrows |
+| **Add / change** row | Rounded card, box, diamond, circle, note (hover for tooltips). With cards selected, the button **changes** them into that shape (texts, arrows and colours are kept) |
+| **Build** row | Add child (connected card next to the selected one), connect selected cards, ⇄ flip arrows (selected arrows, or arrows between selected cards), fix arrows |
 | **Children go** | → Right (mind maps, trees) or ↓ Below (flowcharts), for the active document |
 | **Arrows follow** | Automatic arrow following on/off (same as the Setup / Remove Setup scripts) |
+| **Show dots** | Show / hide the connector dots (hide them for screenshots and exports) |
 | **New card style** | Colour theme (Light, Dark, Warm, Blueprint, Mono) and size S / M / L for cards you add next; existing cards keep their look; the document remembers it, so the keyboard scripts use it too |
 | Status line | Spinner + "Working..." while Photoshop is busy (buttons are disabled), then the result |
 
@@ -45,6 +46,8 @@ and edit the file without the scripts.
 | `Diagram - Add Child` | Adds a connected card next to the selected card (select any layer inside it) |
 | `Diagram - Toggle Direction` | Children go to the right (mind maps, trees) or below (flowcharts) |
 | `Diagram - Connect` | Connects the selected cards (Ctrl/Cmd-click them in the Layers panel), in reading order |
+| `Diagram - Flip Arrows` | Reverses the selected arrows, and arrows whose two cards are both selected |
+| `Diagram - Show Or Hide Dots` | Shows or hides the connector dots |
 | `Diagram - Fix Arrows` | Re-attaches every arrow and re-fits resized cards, by hand |
 | `Diagram - Setup` / `Remove Setup` | Turns automatic arrow following on / off |
 
@@ -58,6 +61,10 @@ and edit the file without the scripts.
 3. Give the scripts keyboard shortcuts: **Edit → Keyboard Shortcuts…** → *Shortcuts For: Application Menus* →
    open **File → Scripts** → click a script → press the keys → **Accept**. Suggestion: F2 Add Card (Rounded),
    F3 Add Child, F4 Connect, F5 Add Note, F6 Toggle Direction, F7 Fix Arrows.
+
+**Connector dots:** every card has a small dot on its right edge (bottom edge when children go below). Drag it with the Move tool (Auto-Select on) onto another card: an arrow is drawn from the dot's card to that card. Drop it on empty space: a new connected card appears there. The dot jumps back afterwards.
+
+**Add / change:** with cards selected, the Add Card scripts and buttons change those cards into the new shape instead of adding one.
 
 **Working with it:** a card's shape, headline and text are linked (chain icon in the Layers panel), so grabbing any part moves the whole card. Move cards with the Move tool or arrow keys and resize them with Free Transform (Ctrl+T) on
 the card's group; the text re-flows at its normal size instead of stretching. Edit texts with the Type tool. Delete
