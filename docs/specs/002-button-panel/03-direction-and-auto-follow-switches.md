@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: in-progress
 Blocked by: 02
 
 # 03: Direction and auto-follow switches
@@ -14,3 +14,4 @@ when it opens, after every action and when the active document changes.
 - [ ] State follows document switches.
 
 ## Comments
+- 2026-12-01: Built (LD.state/setDirection, LDP.setFollow; refresh on open, after actions, on documentAfterActivate and panel focus). Scenario checks in test/RunLiveTest.jsx.

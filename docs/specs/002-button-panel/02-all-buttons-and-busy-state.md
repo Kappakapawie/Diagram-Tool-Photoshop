@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: in-progress
 Blocked by: 01
 
 # 02: All action buttons + busy state
@@ -12,6 +12,7 @@ message the action would have shown as a pop-up.
 - [ ] Every action has a button with a tooltip.
 - [ ] Busy state from click to finish; no double starts.
 - [ ] Messages appear in the status line, not as pop-ups.
-- [ ] Browser check of the panel (stub bridge) at panel width.
+- [x] Browser check of the panel (stub bridge) at panel width.
 
 ## Comments
+- 2026-12-01: Built. Browser check: all buttons, tooltips, busy state (everything disabled), messages + slow-step line. Waiting for the user's run in Photoshop.

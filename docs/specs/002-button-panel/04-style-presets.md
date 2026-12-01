@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: in-progress
 Blocked by: 02
 
 # 04: Style presets for new cards
@@ -11,6 +11,7 @@ cards keep their look; old diagrams without a style still load.
 
 - [ ] Picking a preset changes the look of cards added afterwards only.
 - [ ] Keyboard scripts use the document's preset.
-- [ ] Node tests: metadata with/without style line, complete presets, no overlap at every size.
+- [x] Node tests: metadata with/without style line, complete presets, no overlap at every size.
 
 ## Comments
+- 2026-12-01: Built (LD.themes/sizes/look, per-card theme+scale, per-arrow colour). Node tests pass (189); Photoshop checks in test/RunLiveTest.jsx.
