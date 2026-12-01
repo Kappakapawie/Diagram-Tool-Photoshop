@@ -840,7 +840,11 @@ LD.onEvent = function (eventName) {
         var n = 0;
         LD.run("Fix Arrows", function (m2) { n = LD.sync(m2, false); }, { needDiagram: true });
         LD_QUIET = q;
-        LD.log(ev + " updated " + n + " card(s)" + (LD.ctx && LD.ctx.err ? " ERROR " + LD.ctx.err : ""));
+        // A script run by a notifier changes the document but Photoshop doesn't repaint until the next click
+        // (seen in the user's event log), so force a redraw.
+        var redraw = "redrawn";
+        try { app.refresh(); } catch (eR) { redraw = "redraw failed: " + eR; }
+        LD.log(ev + " updated " + n + " card(s), " + redraw + (LD.ctx && LD.ctx.err ? " ERROR " + LD.ctx.err : ""));
     } finally {
         $.global.LD_BUSY = false;
     }
