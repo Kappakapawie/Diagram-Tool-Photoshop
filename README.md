@@ -26,7 +26,7 @@ again after updating; it replaces the old version. **`Uninstall.bat`** removes i
 |---|---|
 | **Add / change** row | Rounded card, box, diamond, circle, note (hover for tooltips). With cards selected, the button **changes** them into that shape (texts, arrows and colours are kept) |
 | **Keep arrows attached** | Arrows re-attach on their own when you move or resize cards (same as the Setup / Remove Setup scripts) |
-| **Points** picker | 3×3 squares (middle unused), for the selected cards or, with nothing selected, for new cards (default: bottom only). Blue = a point is wanted there, grey = none, white dot = the point exists, lock = an arrow uses it (delete that arrow's layer to unlock). Click grey or a blue square without a dot to add a point, a blue square with a dot to remove it |
+| **Points** picker | 3×3 squares (middle unused), for the selected cards or, with nothing selected, for new cards (default: bottom only). Blue = the card has a point there (a missing one is created when you select the card), grey = no point (an existing one is removed). A click switches blue/grey. Dot = the point is on the card; lock = an arrow uses it, so it stays (delete that arrow's layer to unlock) |
 | **Text (all cards)** | Headline font + size and text font + size for every card in the document (your installed fonts) |
 | **Toggle points** | Shows / hides all connection points in the document (hide them before exporting) |
 

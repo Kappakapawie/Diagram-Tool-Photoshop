@@ -69,3 +69,7 @@ The user removed the Build section and the Export button from the panel (their s
 "Toggle points" button. The picker now shows blue = wanted, grey = none, a dot = the point exists on the canvas,
 a lock = an arrow uses it (disconnect first). A blue square without a dot (wanted but missing) adds the point when
 clicked, so mismatches are visible and fixable from the panel.
+
+## 0014: The picker is the wanted state
+Refines 0013 after the user's description: blue = the card has a point there (missing ones are created as soon as
+the card is selected), grey = no point (an unlocked one is removed). A click flips blue/grey; locked points stay.

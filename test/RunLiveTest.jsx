@@ -203,6 +203,11 @@ var LD_QUIET = true;
             check(tag + "points layer group is visible", LD.layerById(m.dotsSet).visible === true);
             LD.selectIds([ids.diamond, ids.note]);
             check(tag + "picker state for the panel", /sel=2/.test(LD.pointState()) && LD.pointState().split("pts=")[1].split(",")[4] === "on", LD.pointState());
+            // a blue point that is missing on the canvas comes back when the card is selected
+            LD.deleteId(LD.model.card(model(), ids.diamond).pointIds[4]);
+            LD.selectIds([ids.diamond]); LD.onEvent("slct");
+            check(tag + "a missing blue point is made again on select", LD.exists(LD.model.card(model(), ids.diamond).pointIds[4]));
+            LD.selectIds([ids.diamond, ids.note]);
             LD.togglePoint(4);
             m = model();
             check(tag + "picker switches it off again", LD.model.card(m, ids.diamond).mask.charAt(4) === "0" && !LD.model.card(m, ids.diamond).pointIds[4]);

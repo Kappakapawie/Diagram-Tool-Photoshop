@@ -315,21 +315,18 @@ LD.geo.maskSet = function (mask, i, on) {
     return s.substr(0, i) + (on ? "1" : "0") + s.substr(i + 1, 8 - i - 1);
 };
 
-// Picker click on point i for several cards. cards: [{mask, used: [bool x8], exists: [bool x8]}].
-// If any card lacks the point (switched off, or on but missing on the canvas) it is made on all of them; otherwise
-// it is removed from all, except where an arrow uses it (locked). Returns { masks: [...], kept: n, on: bool }.
+// Picker click on point i for several cards. cards: [{mask, used: [bool x8]}]. The picker is the wanted state:
+// blue (on) = a point there, grey (off) = none. A click makes it blue on all cards if any is grey, else grey on all,
+// except where an arrow uses the point (locked, stays blue). Returns { masks: [...], kept: n, on: bool }.
 LD.geo.togglePoints = function (cards, i) {
-    var anyMissing = false, k, out = [], kept = 0;
+    var anyOff = false, k, out = [], kept = 0;
+    for (k = 0; k < cards.length; k++) if (String(cards[k].mask).charAt(i) !== "1") anyOff = true;
     for (k = 0; k < cards.length; k++) {
-        var on = String(cards[k].mask).charAt(i) === "1", has = cards[k].exists ? !!cards[k].exists[i] : on;
-        if (!on || !has) anyMissing = true;
-    }
-    for (k = 0; k < cards.length; k++) {
-        var keep = anyMissing || (cards[k].used && cards[k].used[i]);
-        if (!anyMissing && keep) kept++;
+        var keep = anyOff || (cards[k].used && cards[k].used[i]);
+        if (!anyOff && keep) kept++;
         out.push(LD.geo.maskSet(cards[k].mask, i, keep));
     }
-    return { masks: out, kept: kept, on: anyMissing };
+    return { masks: out, kept: kept, on: anyOff };
 };
 
 // Picker state per point: "on" / "off" / "mixed" over the given masks.
@@ -1252,6 +1249,8 @@ LD.sync = function (m, all) {
     LD.changedCards = [];
     var drops = [], selPoint = null, sel = (LD.ctx && LD.ctx.sel) || [];
     for (i = 0; i < sel.length && !selPoint; i++) selPoint = LD.model.pointOfLayer(m, sel[i]); // the point the Move tool dragged
+    var selCards = {};
+    for (i = 0; i < sel.length; i++) { var sc = LD.model.cardOfLayer(m, sel[i]); if (sc) selCards[sc.id] = true; }
     for (i = 0; i < m.cards.length; i++) {
         var c = m.cards[i], f = LD.frameOf(c.shapeId);
         if (!f) continue;
@@ -1264,7 +1263,7 @@ LD.sync = function (m, all) {
         if (resized) LD.refitCard(m, c, f);
         else c.f = f;
         if (resized || moved) { changed[c.id] = true; n++; LD.changedCards.push(c); }
-        if ((all || resized || moved || c.dotId || (selPoint && selPoint.card === c)) && LD.syncPoints(m, c) && !resized && !moved) n++;
+        if ((all || resized || moved || c.dotId || selCards[c.id] || (selPoint && selPoint.card === c)) && LD.syncPoints(m, c) && !resized && !moved) n++;
     }
     for (i = 0; i < m.links.length; i++) {
         var l = m.links[i];
@@ -1403,13 +1402,10 @@ LD.togglePoint = function (i) {
         }
         var input = [], lockedAll = true;
         for (k = 0; k < sel.length; k++) {
-            var used = [], exists = [];
-            for (var j = 0; j < 8; j++) {
-                used.push(LD.model.pointUsed(m, sel[k], j));
-                exists.push(!!(sel[k].pointIds && sel[k].pointIds[j] && LD.exists(sel[k].pointIds[j])));
-            }
+            var used = [];
+            for (var j = 0; j < 8; j++) used.push(LD.model.pointUsed(m, sel[k], j));
             if (!used[i]) lockedAll = false;
-            input.push({ mask: sel[k].mask || "00000000", used: used, exists: exists });
+            input.push({ mask: sel[k].mask || "00000000", used: used });
         }
         if (lockedAll) { text = "This point is locked: an arrow uses it. Disconnect it first (delete the arrow's layer)."; return; }
         var r = LD.geo.togglePoints(input, i);
@@ -1572,6 +1568,17 @@ LD.onEvent = function (eventName) {
             }
         }
         for (i = 0; i < m.cards.length && !dirty; i++) if (m.cards[i].dotId) dirty = true; // old single dots to upgrade
+        if (!dirty) { // a selected card whose points don't match its picker (blue = a point, grey = none)
+            var sel2 = []; try { sel2 = LD.selectedIds(); } catch (eS2) {}
+            for (i = 0; i < sel2.length && !dirty; i++) {
+                var cc = LD.model.cardOfLayer(m, sel2[i]);
+                if (!cc) continue;
+                for (var q = 0; q < 8 && !dirty; q++) {
+                    var has = !!(cc.pointIds && cc.pointIds[q] && LD.exists(cc.pointIds[q]));
+                    if (has !== LD.pointWanted(m, cc, q)) dirty = true;
+                }
+            }
+        }
         if (!dirty) { LD.log("v5 " + ev + " no change"); return; }
         var q = typeof LD_QUIET !== "undefined" ? LD_QUIET : undefined;
         LD_QUIET = true;

@@ -95,7 +95,7 @@
     </div>
     <div>
       <div class="pickhint" id="pickhint">For new cards.</div>
-      <div class="legend"><b style="background:var(--btn-on)"></b>wanted &nbsp;<b style="background:var(--btn)"></b>none<br>&#9679; exists &nbsp;&#128274; locked (arrow)</div>
+      <div class="legend"><b style="background:var(--btn-on)"></b>point &nbsp;<b style="background:var(--btn)"></b>no point<br>&#9679; on the card &nbsp;&#128274; locked (arrow)</div>
     </div>
   </div>
 
@@ -188,7 +188,7 @@
       if (state.sel) cls += ex === "2" ? " has" : ex === "1" ? " some" : "";
       if (state.sel && state.use[k] === "1") cls += " used";
       b[i].className = cls;
-      b[i].title = LABELS[k] + (state.use[k] === "1" && state.sel ? " - locked: an arrow uses it" : state.sel ? (ex === "2" ? " - exists (click to remove)" : " - click to add") : (st === "on" ? " - new cards get it" : " - new cards don't get it"));
+      b[i].title = LABELS[k] + (state.use[k] === "1" && state.sel ? " - locked: an arrow uses it" : st === "on" ? (state.sel ? " - click to remove" : " - new cards get it (click: they don't)") : (state.sel ? " - click to add" : " - new cards don't get it (click: they do)"));
     }
     document.getElementById("pickhint").textContent = state.sel ? "For the " + state.sel + " selected card" + (state.sel === 1 ? "" : "s") + "." : "For new cards. Select cards to change theirs.";
     document.getElementById("dots").textContent = state.dots ? "Toggle points (hide)" : "Toggle points (show)";
