@@ -4,8 +4,13 @@ Vision in `README.md`.
 
 - **Canvas-first.** The diagram lives in the Photoshop document; the user edits it by dragging and resizing
   layers and by clicking panel buttons. No text syntax is needed to work on it.
-- **UXP panel** (docked, always open), not one-shot `.jsx` scripts: it can listen to Photoshop events (move,
-  transform) and keep arrows attached without a click.
+- **ExtendScript core, no Creative Cloud app needed.** Every action (add card, add child, connect, re-route
+  arrows) is a plain `.jsx` script, the technology already proven on the user's machine. The user runs them from
+  keyboard shortcuts / File > Scripts, installed by copying files into `Presets/Scripts`.
+- **Arrows follow via Photoshop notifiers** (`app.notifiers`, the Script Events Manager mechanism): a small script
+  runs after every move/transform and re-routes the arrows of diagram cards it touched; anything else is ignored.
+- **Optional CEP panel later** (buttons that call the same scripts, installed by copying a folder + one registry
+  key). It is only a convenience shell: if Photoshop ever refuses to load it, everything still works.
 - **Cards** are groups of plain layers: a vector shape, a headline text layer and a smaller body text layer
   (lorem ipsum placeholder). Arrows are vector shape layers. Everything stays editable without the plugin.
 - **Connections** are remembered by the panel from layer data, so they survive hand edits (moves, renames).

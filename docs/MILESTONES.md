@@ -3,7 +3,8 @@
 ## M1: Core live-drawing panel
 - Goals: G1, G2, G3
 - Done when:
-  - A UXP panel installs via the UXP Developer Tool and runs in Photoshop (Beta) and Photoshop 2025/2026 (v23+).
+  - Installs by copying files only (no Creative Cloud app) and runs in Photoshop (Beta) and Photoshop 2025/2026;
+    each action has a script the user can put on a keyboard shortcut.
   - Buttons add a card (box, rounded, diamond, circle) with a headline and smaller lorem ipsum body text, plus a
     plain text note, at a fixed default size (about 260x150 px).
   - "Add child" adds a connected card next to the selected one, in the direction set by a toggle (right for mind
@@ -14,6 +15,6 @@
 
 ## M2: Tidy and text import
 - Goals: G1, G3
-- Done when: a "Tidy" button re-arranges a flowchart or tree neatly; the DrawDiagram text syntax can be imported
-  into a panel diagram.
+- Done when: a "Tidy" action re-arranges a flowchart or tree neatly; the DrawDiagram text syntax can be imported
+  into a live diagram; optional CEP button panel over the same scripts.
 - Status: planned

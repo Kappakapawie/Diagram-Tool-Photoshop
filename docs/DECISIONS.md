@@ -17,3 +17,9 @@ Developer Tool is accepted.
 ## 0004: Placeholder cards, no status marking
 New cards get a headline and smaller lorem ipsum body to edit on the canvas instead of typing text in the panel.
 The user does not want done/in-progress status marking, so it is out of scope.
+
+## 0005: ExtendScript + notifiers instead of a UXP panel (supersedes 0003)
+UXP plugins can only be installed through the Creative Cloud desktop app (UXP Developer Tool or .ccx via its
+installer agent), which the user refuses to use. ExtendScript is proven on the user's machine and Adobe has no
+plans to remove it, so the core is `.jsx` scripts with notifiers for live arrows; a CEP panel may be added later as
+an optional shell over the same scripts.
