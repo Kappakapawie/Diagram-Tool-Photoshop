@@ -1,0 +1,179 @@
+// Photoshop scenario test for the live diagram scripts (spec 001). No dialogs.
+// Runs every action at 72 and 144 ppi, simulates moves / resizes / deletes and calls the notifier handler exactly
+// as Photoshop would, then writes test/out/live-log.txt and one PNG per resolution. Closes its documents.
+#target photoshop
+var LD_QUIET = true;
+//@include "../lib/LiveDiagram.jsxinc"
+
+(function () {
+    var here = File($.fileName).parent, outDir = new Folder(here + "/out");
+    if (!outDir.exists) outDir.create();
+    var log = [], fails = 0;
+
+    function check(name, cond, info) {
+        log.push((cond ? "OK   " : "FAIL ") + name + (info ? "  (" + info + ")" : ""));
+        if (!cond) fails++;
+    }
+    function step(name, fn) {
+        try { fn(); } catch (e) { check(name, false, "error: " + e + (e.line ? " line " + e.line : "")); }
+    }
+    function model() { return LD.load(); }
+    function arrowsOk(m) { // every link has an arrow layer whose bounds match the line between the current frames
+        var bad = [];
+        for (var i = 0; i < m.links.length; i++) {
+            var l = m.links[i], a = LD.model.card(m, l.from), b = LD.model.card(m, l.to);
+            var fa = LD.frameOf(a.shapeId), fb = LD.frameOf(b.shapeId), line = LD.geo.arrowLine(fa, a.shape, fb, b.shape);
+            if (!line) continue;
+            var r = LD.frameOf(l.arrow);
+            if (!r) { bad.push("missing arrow " + i); continue; }
+            var tol = 20 * pxScale;
+            var x0 = Math.min(line[0], line[2]), x1 = Math.max(line[0], line[2]), y0 = Math.min(line[1], line[3]), y1 = Math.max(line[1], line[3]);
+            if (Math.abs(r.x - x0) > tol || Math.abs(r.y - y0) > tol || Math.abs(r.x + r.w - x1) > tol || Math.abs(r.y + r.h - y1) > tol)
+                bad.push("arrow " + i + " off: " + [r.x, r.y, r.w, r.h].join(",") + " vs " + [Math.round(x0), Math.round(y0), Math.round(x1 - x0), Math.round(y1 - y0)].join(","));
+        }
+        return bad;
+    }
+    function overlapFree(m) {
+        for (var i = 0; i < m.cards.length; i++) for (var j = i + 1; j < m.cards.length; j++)
+            if (LD.geo.overlaps(m.cards[i].f, m.cards[j].f, 0)) return false;
+        return true;
+    }
+    var pxScale = 1;
+
+    var oldRuler = app.preferences.rulerUnits;
+    var resList = [72, 144];
+    for (var ri = 0; ri < resList.length; ri++) {
+        var res = resList[ri], tag = "@" + res + "ppi ";
+        pxScale = 1;
+        var doc = app.documents.add(1800, 1100, res, "live-test-" + res, NewDocumentMode.RGB, DocumentFill.WHITE);
+        app.preferences.rulerUnits = Units.PIXELS;
+        var m, ids = {};
+
+        step(tag + "add cards", function () {
+            var shapes = ["round", "rect", "diamond", "circle", "note"];
+            for (var i = 0; i < shapes.length; i++) LD.addCard(shapes[i]);
+            m = model();
+            check(tag + "5 cards added", m && m.cards.length === 5, m ? m.cards.length + " cards" : "no model");
+            check(tag + "cards don't overlap", overlapFree(m));
+            var c0 = m.cards[0];
+            check(tag + "card has headline + body text", LD.textOf(c0.headId) === LD.cfg.headline && LD.textOf(c0.bodyId) === LD.cfg.body);
+            check(tag + "note has body only", m.cards[4].headId === 0 && LD.textOf(m.cards[4].bodyId) === LD.cfg.noteText);
+            check(tag + "default card size", Math.abs(c0.f.w - LD.cfg.cardW) <= 2 && Math.abs(c0.f.h - LD.cfg.cardH) <= 2, c0.f.w + "x" + c0.f.h);
+            check(tag + "resolution restored", doc.resolution === res, String(doc.resolution));
+            for (i = 0; i < shapes.length; i++) ids[shapes[i]] = m.cards[i].id;
+        });
+
+        step(tag + "add children (right)", function () {
+            LD.selectIds([ids.round]); LD.addChild();
+            LD.selectIds([LD.model.card(model(), ids.round).headId]); LD.addChild(); // select via a text layer inside the card
+            m = model();
+            check(tag + "2 children, 2 links", m.cards.length === 7 && m.links.length === 2, m.cards.length + " cards, " + m.links.length + " links");
+            var p = LD.model.card(m, ids.round), k1 = m.cards[5], k2 = m.cards[6];
+            check(tag + "children are right of parent", k1.f.x > p.f.x + p.f.w && k2.f.x > p.f.x + p.f.w);
+            check(tag + "children don't overlap anything", overlapFree(m));
+            check(tag + "new child is selected", LD.model.cardOfLayer(m, LD.activeLayerId()) === k2);
+            check(tag + "arrows attached", arrowsOk(m).length === 0, arrowsOk(m).join("; "));
+            ids.k1 = k1.id; ids.k2 = k2.id;
+        });
+
+        step(tag + "toggle direction + child below", function () {
+            LD.toggleDirection();
+            LD.selectIds([ids.k1]); LD.addChild();
+            m = model();
+            var k1 = LD.model.card(m, ids.k1), k3 = m.cards[m.cards.length - 1];
+            check(tag + "direction is D", m.dir === "D");
+            check(tag + "grandchild below", k3.f.y > k1.f.y + k1.f.h, k3.f.y + " vs " + (k1.f.y + k1.f.h));
+            check(tag + "no overlap after child below", overlapFree(m));
+            ids.k3 = k3.id;
+        });
+
+        step(tag + "connect", function () {
+            var before = model().links.length;
+            LD.selectIds([ids.rect, ids.circle]); LD.connect();
+            var after = model().links.length;
+            check(tag + "connect adds one link", after === before + 1, before + " -> " + after);
+            LD.selectIds([ids.circle, ids.rect]); LD.connect();
+            check(tag + "connect again adds nothing", model().links.length === after);
+            LD.selectIds([ids.rect]); LD.connect();
+            check(tag + "connect with one card refuses", model().links.length === after && /two or more/.test(LD.lastMessage));
+        });
+
+        step(tag + "move a card (notifier)", function () {
+            LD.layerById(ids.round).translate(new UnitValue(140, "px"), new UnitValue(90, "px"));
+            LD.onEvent();
+            m = model();
+            var bad = arrowsOk(m);
+            check(tag + "arrows follow a moved card", bad.length === 0, bad.join("; "));
+            check(tag + "stored frame updated", LD.model.card(m, ids.round).f.x === LD.frameOf(LD.model.card(m, ids.round).shapeId).x);
+        });
+
+        step(tag + "move several cards", function () {
+            LD.layerById(ids.rect).translate(new UnitValue(-60, "px"), new UnitValue(40, "px"));
+            LD.layerById(ids.circle).translate(new UnitValue(-60, "px"), new UnitValue(40, "px"));
+            LD.onEvent();
+            var bad = arrowsOk(model());
+            check(tag + "arrows follow several moved cards", bad.length === 0, bad.join("; "));
+        });
+
+        step(tag + "resize a card (notifier)", function () {
+            var c = LD.model.card(model(), ids.k2), w0 = c.f.w;
+            LD.layerById(ids.k2).resize(150, 150, AnchorPosition.TOPLEFT);
+            LD.onEvent();
+            m = model(); c = LD.model.card(m, ids.k2);
+            check(tag + "card frame grew", c.f.w > w0 * 1.4, w0 + " -> " + c.f.w);
+            var t = LD.layerById(c.headId).textItem, px = t.size.as("pt") * doc.resolution / 72;
+            check(tag + "headline back at default size", Math.abs(px - LD.cfg.headSize) < 0.6, px.toFixed(2) + " px");
+            check(tag + "headline text kept", LD.textOf(c.headId) === LD.cfg.headline);
+            var hb = LD.frameOf(c.headId);
+            check(tag + "text inside resized card", hb && hb.x >= c.f.x && hb.x + hb.w <= c.f.x + c.f.w + 2, hb ? [hb.x, hb.w].join(",") : "no bounds");
+            var bad = arrowsOk(m);
+            check(tag + "arrows follow a resized card", bad.length === 0, bad.join("; "));
+        });
+
+        step(tag + "rename + edit text by hand", function () {
+            var c = LD.model.card(model(), ids.rect);
+            LD.layerById(ids.rect).name = "renamed by hand";
+            LD.layerById(c.headId).textItem.contents = "Boss fight";
+            LD.fixArrows();
+            check(tag + "card survives rename", LD.model.card(model(), ids.rect) !== null);
+            check(tag + "group renamed after headline", LD.layerById(ids.rect).name === "Boss fight", LD.layerById(ids.rect).name);
+        });
+
+        step(tag + "delete a card", function () {
+            var before = model();
+            var n = 0;
+            for (var i = 0; i < before.links.length; i++) if (before.links[i].from === ids.k3 || before.links[i].to === ids.k3) n++;
+            LD.layerById(ids.k3).remove();
+            LD.onEvent();
+            m = model();
+            check(tag + "deleted card dropped", LD.model.card(m, ids.k3) === null);
+            check(tag + "its arrows removed", m.links.length === before.links.length - n, before.links.length + " -> " + m.links.length);
+        });
+
+        step(tag + "delete an arrow by hand", function () {
+            var before = model(), arrow = before.links[0].arrow;
+            LD.deleteId(arrow);
+            LD.onEvent();
+            check(tag + "deleted arrow = removed connection", model().links.length === before.links.length - 1);
+        });
+
+        step(tag + "handler ignores other documents", function () {
+            var other = app.documents.add(400, 300, 72, "not-a-diagram", NewDocumentMode.RGB, DocumentFill.WHITE);
+            var layers = other.layers.length;
+            LD.onEvent();
+            check(tag + "plain document untouched", other.layers.length === layers && other.info.instructions === "");
+            other.close(SaveOptions.DONOTSAVECHANGES);
+            app.activeDocument = doc;
+        });
+
+        step(tag + "save png", function () {
+            doc.saveAs(new File(outDir + "/live-" + res + ".png"), new PNGSaveOptions(), true, Extension.LOWERCASE);
+        });
+        try { doc.close(SaveOptions.DONOTSAVECHANGES); } catch (e) {}
+    }
+    app.preferences.rulerUnits = oldRuler;
+    log.push("");
+    log.push(fails ? fails + " FAILED" : "ALL PASSED");
+    var f = new File(outDir + "/live-log.txt"); f.encoding = "UTF-8"; f.open("w"); f.write(log.join("\n") + "\n"); f.close();
+    alert("Live diagram test: " + (fails ? fails + " failed" : "all passed") + "\nSee test/out/live-log.txt");
+})();
