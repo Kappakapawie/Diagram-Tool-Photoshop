@@ -26,9 +26,11 @@ again after updating; it replaces the old version. **`Uninstall.bat`** removes i
 |---|---|
 | **Add / change** row | Rounded card, box, diamond, circle, note (hover for tooltips). With cards selected, the button **changes** them into that shape (texts, arrows and colours are kept) |
 | **Build** row | Add child (connected card next to the selected one), connect selected cards, ⇄ flip arrows (selected arrows, or arrows between selected cards), fix arrows |
-| **Children go** | → Right (mind maps, trees) or ↓ Below (flowcharts), for the active document |
-| **Arrows follow** | Automatic arrow following on/off (same as the Setup / Remove Setup scripts) |
-| **Show dots** | Show / hide the connector dots (hide them for screenshots and exports) |
+| **Keep arrows attached** | Arrows re-attach on their own when you move or resize cards (same as the Setup / Remove Setup scripts) |
+| **Show points** | Show / hide the connection points in the document |
+| **Points** picker | 3×3 squares (middle unused): switch connection points on/off for the selected cards, or with nothing selected for new cards (default: bottom only). A white dot = in use by an arrow; it stays |
+| **Text (all cards)** | Headline font + size and text font + size for every card in the document (your installed fonts) |
+| **Export PNG** | Saves a PNG of the document without the connection points; the PSD stays as it is |
 | **New card style** | Colour theme (Light, Dark, Warm, Blueprint, Mono) and size S / M / L for cards you add next; existing cards keep their look; the document remembers it, so the keyboard scripts use it too |
 | Status line | Spinner + "Working..." while Photoshop is busy (buttons are disabled), then the result |
 
@@ -50,7 +52,8 @@ and edit the file without the scripts.
 | `Diagram - Toggle Direction` | Children go to the right (mind maps, trees) or below (flowcharts) |
 | `Diagram - Connect` | Connects the selected cards (Ctrl/Cmd-click them in the Layers panel), in reading order |
 | `Diagram - Flip Arrows` | Reverses the selected arrows, and arrows whose two cards are both selected |
-| `Diagram - Show Or Hide Dots` | Shows or hides the connector dots |
+| `Diagram - Show Or Hide Points` | Shows or hides the connection points |
+| `Diagram - Export PNG` | Saves a PNG without the connection points |
 | `Diagram - Fix Arrows` | Re-attaches every arrow and re-fits resized cards, by hand |
 | `Diagram - Setup` / `Remove Setup` | Turns automatic arrow following on / off |
 
@@ -65,7 +68,10 @@ and edit the file without the scripts.
    open **File → Scripts** → click a script → press the keys → **Accept**. Suggestion: F2 Add Card (Rounded),
    F3 Add Child, F4 Connect, F5 Add Note, F6 Toggle Direction, F7 Fix Arrows.
 
-**Connector dots:** every card has a small dot on its right edge (bottom edge when children go below). Drag it with the Move tool (Auto-Select on) onto another card: an arrow is drawn from the dot's card to that card. Drop it on empty space: a new connected card appears there. The dot jumps back afterwards.
+**Connection points:** cards have up to 8 points (top-left ... bottom-right); new cards get only a bottom point,
+switch more on with the panel's point picker. Drag a point with the Move tool (Auto-Select on) onto another card:
+the arrow starts at that point and ends at the target's switched-on point nearest your drop. Drop it on empty space:
+a new connected card appears there. The point jumps back afterwards. Points used by an arrow can't be switched off.
 
 **Add / change:** with cards selected, the Add Card scripts and buttons change those cards into the new shape instead of adding one.
 
