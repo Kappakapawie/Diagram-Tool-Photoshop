@@ -32,16 +32,41 @@ LD.cfg = {
     direction: "R"                    // default for new diagrams: R = children to the right, D = below
 };
 
+// Colour themes and card sizes for NEW cards (picked in the panel, remembered per document; each card keeps the
+// theme and size it was made with).
+LD.themes = {
+    Light:     { fill: "#ffffff", stroke: "#2b3a4a", text: "#1b2733", bodyText: "#3d4b59", line: "#2b3a4a", noteFill: "#fff4b8", noteText: "#1b2733" },
+    Dark:      { fill: "#2a2f36", stroke: "#8fa3b8", text: "#f2f5f8", bodyText: "#c5ced8", line: "#5b6b7c", noteFill: "#4a4426", noteText: "#f6efcf" },
+    Warm:      { fill: "#fff7ee", stroke: "#b5651d", text: "#4a2a0e", bodyText: "#7a4a22", line: "#b5651d", noteFill: "#ffe2b3", noteText: "#4a2a0e" },
+    Blueprint: { fill: "#1f4e8c", stroke: "#0f2f5c", text: "#ffffff", bodyText: "#d6e6ff", line: "#1f4e8c", noteFill: "#d6e6ff", noteText: "#0f2f5c" },
+    Mono:      { fill: "#ffffff", stroke: "#000000", text: "#000000", bodyText: "#333333", line: "#000000", noteFill: "#eeeeee", noteText: "#000000" }
+};
+LD.themeOrder = ["Light", "Dark", "Warm", "Blueprint", "Mono"];
+LD.sizes = { S: 0.8, M: 1, L: 1.25 };
+
+// Everything a card needs to be drawn: theme colours + sizes scaled by `scale`.
+LD.look = function (theme, scale) {
+    var t = LD.themes[theme] || LD.themes.Light, c = LD.cfg, k = scale || 1, o = {}, key;
+    for (key in t) if (t.hasOwnProperty(key)) o[key] = t[key];
+    o.theme = LD.themes[theme] ? theme : "Light";
+    o.scale = k;
+    o.pad = Math.round(c.pad * k);
+    o.headSize = Math.round(c.headSize * k);
+    o.bodySize = Math.round(c.bodySize * k);
+    o.radius = Math.round(c.radius * k);
+    return o;
+};
+
 // ---------------------------------------------------------------- pure geometry
 
 LD.geo = {};
 
-LD.geo.sizeFor = function (shape) {
-    var c = LD.cfg;
-    if (shape === "diamond") return { w: Math.round(c.cardW * 1.25), h: Math.round(c.cardH * 1.4) };
-    if (shape === "circle") return { w: Math.round(c.cardW * 1.05), h: Math.round(c.cardH * 1.3) };
-    if (shape === "note") return { w: c.cardW, h: Math.round(c.cardH * 0.8) };
-    return { w: c.cardW, h: c.cardH };
+LD.geo.sizeFor = function (shape, scale) {
+    var c = LD.cfg, k = scale || 1, w = c.cardW * k, h = c.cardH * k;
+    if (shape === "diamond") return { w: Math.round(w * 1.25), h: Math.round(h * 1.4) };
+    if (shape === "circle") return { w: Math.round(w * 1.05), h: Math.round(h * 1.3) };
+    if (shape === "note") return { w: Math.round(w), h: Math.round(h * 0.8) };
+    return { w: Math.round(w), h: Math.round(h) };
 };
 
 LD.geo.overlaps = function (a, b, margin) {
@@ -183,7 +208,7 @@ LD.geo.pt = function (x, y, lx, ly, rx, ry) {
     return { x: x, y: y, l: [lx === undefined ? x : lx, ly === undefined ? y : ly], r: [rx === undefined ? x : rx, ry === undefined ? y : ry] };
 };
 
-LD.geo.shapePoints = function (f, shape) {
+LD.geo.shapePoints = function (f, shape, radius) {
     var P = LD.geo.pt, x0 = f.x, y0 = f.y, x1 = f.x + f.w, y1 = f.y + f.h, cx = f.x + f.w / 2, cy = f.y + f.h / 2, K = 0.5523;
     if (shape === "diamond") return [P(cx, y0), P(x1, cy), P(cx, y1), P(x0, cy)];
     if (shape === "circle") {
@@ -191,7 +216,7 @@ LD.geo.shapePoints = function (f, shape) {
         return [P(cx, y0, cx - K * hw, y0, cx + K * hw, y0), P(x1, cy, x1, cy - K * hh, x1, cy + K * hh),
                 P(cx, y1, cx + K * hw, y1, cx - K * hw, y1), P(x0, cy, x0, cy + K * hh, x0, cy - K * hh)];
     }
-    var r = (shape === "round" || shape === "note") ? Math.min(LD.cfg.radius, f.w / 2, f.h / 2) : 0;
+    var r = (shape === "round" || shape === "note") ? Math.min(radius || LD.cfg.radius, f.w / 2, f.h / 2) : 0;
     if (r <= 0.5) return [P(x0, y0), P(x1, y0), P(x1, y1), P(x0, y1)];
     var k = K * r;
     return [P(x0 + r, y0, x0 + r - k, y0, x0 + r, y0), P(x1 - r, y0, x1 - r, y0, x1 - r + k, y0),
@@ -224,8 +249,9 @@ LD.geo.arrowPolys = function (pts) {
 };
 
 // Text boxes inside a card: { head: {x,y,w,h}, body: {x,y,w,h}, align: "left"|"center" }.
-LD.geo.textBoxes = function (f, shape) {
-    var c = LD.cfg, inner;
+LD.geo.textBoxes = function (f, shape, scale) {
+    var c = LD.look("Light", scale || 1), inner;
+    c.lineHeight = LD.cfg.lineHeight;
     if (shape === "diamond") inner = { x: f.x + f.w * 0.25, y: f.y + f.h * 0.25, w: f.w * 0.5, h: f.h * 0.5 };
     else if (shape === "circle") inner = { x: f.x + f.w * 0.146, y: f.y + f.h * 0.146, w: f.w * 0.708, h: f.h * 0.708 };
     else inner = { x: f.x + c.pad, y: f.y + c.pad, w: f.w - 2 * c.pad, h: f.h - 2 * c.pad };
@@ -264,15 +290,19 @@ LD.geo.readingOrder = function (frames) {
 LD.model = {};
 LD.model.MAGIC = "LIVEDIAGRAM v1";
 
-LD.model.empty = function () { return { dir: LD.cfg.direction, root: 0, cardsSet: 0, arrowsSet: 0, cards: [], links: [] }; };
+LD.model.empty = function () { return { dir: LD.cfg.direction, theme: "Light", size: "M", root: 0, cardsSet: 0, arrowsSet: 0, cards: [], links: [] }; };
 
 LD.model.serialize = function (m) {
-    var s = [LD.model.MAGIC, "dir " + m.dir, "sets " + m.root + " " + m.cardsSet + " " + m.arrowsSet], i;
+    var s = [LD.model.MAGIC, "dir " + m.dir, "style " + (m.theme || "Light") + " " + (m.size || "M"),
+             "sets " + m.root + " " + m.cardsSet + " " + m.arrowsSet], i;
     for (i = 0; i < m.cards.length; i++) {
         var c = m.cards[i];
-        s.push(["card", c.id, c.shape, c.shapeId, c.headId, c.bodyId, c.f.x, c.f.y, c.f.w, c.f.h].join(" "));
+        s.push(["card", c.id, c.shape, c.shapeId, c.headId, c.bodyId, c.f.x, c.f.y, c.f.w, c.f.h, c.theme || "Light", c.scale || 1].join(" "));
     }
-    for (i = 0; i < m.links.length; i++) s.push(["link", m.links[i].from, m.links[i].to, m.links[i].arrow].join(" "));
+    for (i = 0; i < m.links.length; i++) {
+        var l = m.links[i];
+        s.push(["link", l.from, l.to, l.arrow].concat(l.color ? [l.color] : []).join(" "));
+    }
     return s.join("\n");
 };
 
@@ -284,10 +314,16 @@ LD.model.parse = function (text) {
     for (i = 1; i < lines.length; i++) {
         p = lines[i].split(" ");
         if (p[0] === "dir") m.dir = p[1] === "D" ? "D" : "R";
+        else if (p[0] === "style") { m.theme = LD.themes[p[1]] ? p[1] : "Light"; m.size = LD.sizes[p[2]] ? p[2] : "M"; }
         else if (p[0] === "sets") { m.root = n(p[1]); m.cardsSet = n(p[2]); m.arrowsSet = n(p[3]); }
         else if (p[0] === "card" && p.length >= 10)
-            m.cards.push({ id: n(p[1]), shape: p[2], shapeId: n(p[3]), headId: n(p[4]), bodyId: n(p[5]), f: { x: n(p[6]), y: n(p[7]), w: n(p[8]), h: n(p[9]) } });
-        else if (p[0] === "link" && p.length >= 4) m.links.push({ from: n(p[1]), to: n(p[2]), arrow: n(p[3]) });
+            m.cards.push({ id: n(p[1]), shape: p[2], shapeId: n(p[3]), headId: n(p[4]), bodyId: n(p[5]), f: { x: n(p[6]), y: n(p[7]), w: n(p[8]), h: n(p[9]) },
+                           theme: LD.themes[p[10]] ? p[10] : "Light", scale: p[11] ? (n(p[11]) || 1) : 1 });
+        else if (p[0] === "link" && p.length >= 4) {
+            var link = { from: n(p[1]), to: n(p[2]), arrow: n(p[3]) };
+            if (p[4] && /^#[0-9a-fA-F]{6}$/.test(p[4])) link.color = p[4];
+            m.links.push(link);
+        }
     }
     return m;
 };
@@ -632,8 +668,8 @@ LD.reconcile = function (m) {
 };
 
 // Build the layers of a card at frame f. Keeps the given texts. Returns the card record.
-LD.buildCard = function (m, shape, f, head, body, groupId) {
-    var c = LD.cfg, group;
+LD.buildCard = function (m, shape, f, head, body, groupId, look) {
+    var c = look || LD.look(m.theme, LD.sizes[m.size]), group;
     if (groupId && LD.exists(groupId)) group = LD.layerById(groupId);
     else {
         var cards = LD.layerById(m.cardsSet);
@@ -643,15 +679,16 @@ LD.buildCard = function (m, shape, f, head, body, groupId) {
     group.name = head ? String(head).split(/\r|\n/)[0] : "Note";
     LD.mark("card.group");
     var isNote = shape === "note";
-    var card = { id: 0, shape: shape, f: f, shapeId: 0, headId: 0, bodyId: 0 };
+    var card = { id: 0, shape: shape, f: f, shapeId: 0, headId: 0, bodyId: 0, theme: c.theme, scale: c.scale };
     app.activeDocument.activeLayer = group;
     card.id = LD.activeLayerId();
-    var tb = LD.geo.textBoxes(f, shape);
+    var tb = LD.geo.textBoxes(f, shape, c.scale);
     // texts first, then the shape: each new layer goes on top inside the group, so add the shape last and move it down
-    if (tb.head) card.headId = LD.drawText(group, head, tb.head, c.headSize, c.headFont, c.text, tb.align, "headline");
-    card.bodyId = LD.drawText(group, body, tb.body, c.bodySize, c.bodyFont, isNote ? c.text : c.bodyText, tb.align, "text");
-    card.shapeId = LD.drawShape(group, [LD.geo.shapePoints(f, shape)], "shape",
-        isNote ? c.noteFill : c.fill, isNote ? null : c.stroke, isNote ? 0 : c.strokeWidth);
+    var cfg = LD.cfg;
+    if (tb.head) card.headId = LD.drawText(group, head, tb.head, c.headSize, cfg.headFont, c.text, tb.align, "headline");
+    card.bodyId = LD.drawText(group, body, tb.body, c.bodySize, cfg.bodyFont, isNote ? c.noteText : c.bodyText, tb.align, "text");
+    card.shapeId = LD.drawShape(group, [LD.geo.shapePoints(f, shape, c.radius)], "shape",
+        isNote ? c.noteFill : c.fill, isNote ? null : c.stroke, isNote ? 0 : cfg.strokeWidth);
     try { LD.layerById(card.shapeId).move(group, ElementPlacement.PLACEATEND); } catch (e) {}
     LD.mark("card.order");
     card.f = LD.frameOf(card.shapeId) || f;
@@ -668,7 +705,8 @@ LD.drawArrow = function (m, link) {
     for (var i = 0; i < m.cards.length; i++) if (m.cards[i] !== a && m.cards[i] !== b) others.push(m.cards[i].f);
     var pts = LD.geo.route(a.f, a.shape, b.f, b.shape, others);
     if (!pts) return; // overlapping cards: no visible arrow, the link is kept
-    link.arrow = LD.drawShape(LD.layerById(m.arrowsSet), LD.geo.arrowPolys(pts), "arrow", LD.cfg.line, null, 0);
+    if (!link.color) link.color = LD.look(m.theme).line; // an arrow keeps the colour it was made with
+    link.arrow = LD.drawShape(LD.layerById(m.arrowsSet), LD.geo.arrowPolys(pts), "arrow", link.color, null, 0);
 };
 
 // ---------------------------------------------------------------- actions
@@ -705,7 +743,12 @@ LD.run = function (title, fn, opts) {
     LD.markReset();
     var doc = app.activeDocument;
     var m = LD.load(); LD.mark("load");
-    if (!m) { if (opts.needDiagram) { LD.msg("This document has no live diagram yet. Add a card first."); return false; } m = LD.model.empty(); }
+    if (!m) {
+        if (opts.needDiagram) { LD.msg("This document has no live diagram yet. Add a card first."); return false; }
+        m = LD.model.empty();
+        var nd = $.global.LD_NEW; // direction / style picked in the panel before the diagram existed
+        if (nd) { if (nd.dir) m.dir = nd.dir; if (nd.theme) m.theme = nd.theme; if (nd.size) m.size = nd.size; }
+    }
     var oldRuler = app.preferences.rulerUnits, oldType = app.preferences.typeUnits, oldDialogs = app.displayDialogs;
     app.preferences.rulerUnits = Units.PIXELS;
     app.preferences.typeUnits = TypeUnits.POINTS;
@@ -767,7 +810,7 @@ LD.docCenter = function () {
 
 LD.addCard = function (shape) {
     return LD.run("Add Card", function (m, ctx) {
-        var s = LD.geo.sizeFor(shape), c = LD.docCenter();
+        var s = LD.geo.sizeFor(shape, LD.sizes[m.size]), c = LD.docCenter();
         var f = LD.geo.freeSpot(c.x, c.y, s.w, s.h, LD.model.frames(m));
         var head = shape === "note" ? null : LD.cfg.headline;
         var body = shape === "note" ? LD.cfg.noteText : LD.cfg.body;
@@ -791,7 +834,7 @@ LD.addChild = function () {
         var sel = LD.selectedCards(m, ctx.sel);
         if (!sel.length) { LD.msg("Select a card first (any layer inside it)."); return false; }
         var parent = sel[0], shape = parent.shape;
-        var s = LD.geo.sizeFor(shape);
+        var s = LD.geo.sizeFor(shape, LD.sizes[m.size]);
         var sibs = LD.model.children(m, parent.id), sf = [];
         for (var i = 0; i < sibs.length; i++) sf.push(sibs[i].f);
         var f = LD.geo.childSpot(parent.f, s.w, s.h, m.dir, sf, LD.model.frames(m));
@@ -862,8 +905,39 @@ LD.refitCard = function (m, c, f) {
     if (head === null && c.shape !== "note") head = LD.cfg.headline;
     if (body === null) body = c.shape === "note" ? LD.cfg.noteText : LD.cfg.body;
     LD.deleteId(c.headId); LD.deleteId(c.bodyId); LD.deleteId(c.shapeId);
-    var fresh = LD.buildCard(m, c.shape, f, head, body, c.id);
+    var fresh = LD.buildCard(m, c.shape, f, head, body, c.id, LD.look(c.theme, c.scale)); // keeps its own style
     c.f = f; c.shapeId = fresh.shapeId; c.headId = fresh.headId; c.bodyId = fresh.bodyId;
+};
+
+// Panel settings. Without a diagram in the document they are kept for the first card (LD_NEW).
+LD.setDirection = function (dir) {
+    dir = dir === "D" ? "D" : "R";
+    if (!app.documents.length || !LD.hasDiagram()) { $.global.LD_NEW = $.global.LD_NEW || {}; $.global.LD_NEW.dir = dir; LD.msg("Children will go " + (dir === "D" ? "below." : "to the right.")); return true; }
+    var ok = LD.run("Diagram Direction", function (m) { m.dir = dir; }, { needDiagram: true });
+    if (ok) LD.msg("Children now go " + (dir === "D" ? "below." : "to the right."));
+    return ok;
+};
+
+LD.setStyle = function (theme, size) {
+    theme = LD.themes[theme] ? theme : "Light"; size = LD.sizes[size] ? size : "M";
+    var text = "New cards: " + theme + ", size " + size + ".";
+    if (!app.documents.length || !LD.hasDiagram()) { $.global.LD_NEW = $.global.LD_NEW || {}; $.global.LD_NEW.theme = theme; $.global.LD_NEW.size = size; LD.msg(text); return true; }
+    var ok = LD.run("Diagram Style", function (m) { m.theme = theme; m.size = size; }, { needDiagram: true });
+    if (ok) LD.msg(text);
+    return ok;
+};
+
+LD.followOn = function () {
+    for (var i = 0; i < app.notifiers.length; i++) if (LD.isOurNotifier(app.notifiers[i])) return app.notifiersEnabled;
+    return false;
+};
+
+// What the panel shows: "doc=1;diagram=1;dir=R;theme=Light;size=M;follow=1".
+LD.state = function () {
+    var nd = $.global.LD_NEW || {}, m = null, doc = app.documents.length > 0;
+    if (doc && LD.hasDiagram()) m = LD.load();
+    var dir = m ? m.dir : (nd.dir || LD.cfg.direction), theme = m ? m.theme : (nd.theme || "Light"), size = m ? m.size : (nd.size || "M");
+    return ["doc=" + (doc ? 1 : 0), "diagram=" + (m ? 1 : 0), "dir=" + dir, "theme=" + theme, "size=" + size, "follow=" + (LD.followOn() ? 1 : 0)].join(";");
 };
 
 LD.fixArrows = function () {

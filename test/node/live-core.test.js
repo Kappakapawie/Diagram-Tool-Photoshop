@@ -135,11 +135,44 @@ test('reading order follows the dominant axis', () => {
 
 test('metadata round-trips', () => {
   const m = LD.model.empty(); m.dir = 'D'; m.root = 3; m.cardsSet = 4; m.arrowsSet = 5;
-  m.cards.push({ id: 10, shape: 'diamond', shapeId: 11, headId: 12, bodyId: 13, f: { x: 1, y: 2, w: 300, h: 200 } });
-  m.cards.push({ id: 20, shape: 'note', shapeId: 21, headId: 0, bodyId: 23, f: { x: 5, y: 6, w: 7, h: 8 } });
-  m.links.push({ from: 10, to: 20, arrow: 30 });
+  m.theme = 'Blueprint'; m.size = 'L';
+  m.cards.push({ id: 10, shape: 'diamond', shapeId: 11, headId: 12, bodyId: 13, f: { x: 1, y: 2, w: 300, h: 200 }, theme: 'Dark', scale: 1.25 });
+  m.cards.push({ id: 20, shape: 'note', shapeId: 21, headId: 0, bodyId: 23, f: { x: 5, y: 6, w: 7, h: 8 }, theme: 'Light', scale: 1 });
+  m.links.push({ from: 10, to: 20, arrow: 30, color: '#1f4e8c' });
+  m.links.push({ from: 20, to: 10, arrow: 31 });
   assert.deepStrictEqual(LD.model.parse(LD.model.serialize(m)), m);
 });
+
+test('diagrams saved before styles existed still load (Light, size M, no arrow colour)', () => {
+  const old = ['LIVEDIAGRAM v1', 'dir R', 'sets 3 4 5', 'card 10 round 11 12 13 1 2 260 150', 'link 10 10 30'].join('\n');
+  const m = LD.model.parse(old);
+  assert.strictEqual(m.theme, 'Light'); assert.strictEqual(m.size, 'M');
+  assert.strictEqual(m.cards[0].theme, 'Light'); assert.strictEqual(m.cards[0].scale, 1);
+  assert.strictEqual(m.links[0].color, undefined);
+});
+
+test('every theme has every colour, as #rrggbb', () => {
+  const keys = Object.keys(LD.themes.Light);
+  for (const name of LD.themeOrder) {
+    assert(LD.themes[name], 'missing theme ' + name);
+    for (const k of keys) assert(/^#[0-9a-f]{6}$/i.test(LD.themes[name][k]), name + '.' + k);
+  }
+});
+
+test('look() scales sizes and falls back to Light for unknown themes', () => {
+  const l = LD.look('Nope', 1.25);
+  assert.strictEqual(l.theme, 'Light'); assert.strictEqual(l.headSize, Math.round(LD.cfg.headSize * 1.25));
+});
+
+for (const size of Object.keys(LD.sizes)) {
+  test(`size ${size}: free cards never overlap and text fits inside`, () => {
+    const k = LD.sizes[size], frames = [];
+    for (let i = 0; i < 12; i++) { const sh = SHAPES[i % 5], d = G.sizeFor(sh, k), f = G.freeSpot(800, 500, d.w, d.h, frames); frames.push(f);
+      const tb = G.textBoxes(f, sh, k);
+      for (const bx of [tb.head, tb.body]) if (bx) assert(bx.x >= f.x && bx.y >= f.y && bx.x + bx.w <= f.x + f.w + 1 && bx.y + bx.h <= f.y + f.h + 1, 'text outside ' + sh); }
+    noOverlap(frames, 0);
+  });
+}
 
 test('metadata parser ignores foreign File Info text', () => {
   assert.strictEqual(LD.model.parse('Please print in colour'), null);

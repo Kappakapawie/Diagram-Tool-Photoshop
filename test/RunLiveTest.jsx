@@ -160,6 +160,21 @@ var LD_QUIET = true;
             check(tag + "deleted arrow = removed connection", model().links.length === before.links.length - 1);
         });
 
+        step(tag + "style presets + direction setter (panel)", function () {
+            var first = model().cards[0];
+            check(tag + "setStyle returns ok", LD.setStyle("Dark", "L") === true && /Dark, size L/.test(LD.lastMessage), LD.lastMessage);
+            LD.addCard("round");
+            m = model();
+            var c = m.cards[m.cards.length - 1];
+            check(tag + "document remembers style", m.theme === "Dark" && m.size === "L");
+            check(tag + "new card uses the style", c.theme === "Dark" && c.scale === 1.25 && Math.abs(c.f.w - Math.round(LD.cfg.cardW * 1.25)) <= 2, c.theme + " " + c.scale + " " + c.f.w);
+            check(tag + "old card keeps its style", LD.model.card(m, first.id).theme === "Light");
+            check(tag + "setDirection", LD.setDirection("R") === true && model().dir === "R");
+            var st = LD.state();
+            check(tag + "state for the panel", /diagram=1/.test(st) && /dir=R/.test(st) && /theme=Dark/.test(st) && /size=L/.test(st), st);
+            LD.setStyle("Light", "M");
+        });
+
         step(tag + "handler ignores other documents", function () {
             var other = app.documents.add(400, 300, 72, "not-a-diagram", NewDocumentMode.RGB, DocumentFill.WHITE);
             var layers = other.layers.length;
