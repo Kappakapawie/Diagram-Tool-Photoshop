@@ -1,4 +1,5 @@
 Status: ready-for-agent
+Parked: 2026-12-01 - written from a misunderstanding of "card container"; kept for later (see BACKLOG).
 Blocked by: None
 
 # 003: Section frames

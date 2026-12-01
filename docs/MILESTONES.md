@@ -46,4 +46,4 @@
 - Done when: titled section frames hold cards (explicit membership), auto-fit around their cards, can be dragged as
   one (cards move with them, arrows follow), connected like cards, coloured per section and collapsed/expanded;
   all from the panel and from scripts.
-- Status: active
+- Status: planned (parked 2026-12-01: the user meant a per-card container; see M3)
