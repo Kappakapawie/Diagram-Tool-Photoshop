@@ -54,3 +54,11 @@
   card); the shape buttons change selected cards instead of adding; a Flip button reverses selected arrows; dots
   can be hidden.
 - Status: active
+
+## M6: Eight connection points, global text, export
+- Goals: G1, G2, G3
+- Done when: every card has 8 evenly spaced connection points that arrows start from and attach to (drop
+  nearest point); one global headline/text size and font (installed fonts) per document re-flows all cards; the
+  panel drops "Children go", renames "Arrows follow" to "Keep arrows attached", and has Export (clean PNG) next to
+  a Show points switch.
+- Status: planned (spec 005 waiting for approval; M5 still being verified)
