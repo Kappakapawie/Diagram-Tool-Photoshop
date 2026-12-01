@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
 
 # 02: Connector dots (drag to connect / to create a connected card) + Show dots
@@ -11,6 +11,7 @@ back; dots follow card moves and direction changes; Show dots switch + script.
 
 - [ ] Drop on card / empty space / connected card / own card behave as in the spec.
 - [ ] Dots follow moves and direction; older cards get dots via Fix arrows.
-- [ ] Node tests for dot position and drop targets.
+- [x] Node tests for dot position and drop targets.
 
 ## Comments
+- 2026-12-01: Built (dots, drops, Show dots); Node tests pass; Photoshop checks in RunLiveTest; needs the manual drag check.

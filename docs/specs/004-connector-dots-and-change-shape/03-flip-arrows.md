@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
 
 # 03: Flip arrows
@@ -9,6 +9,7 @@ Milestone M5 - goal G1.
 nothing applies; panel button + script.
 
 - [ ] Flip works for one arrow, a chain, and a 5-element selection.
-- [ ] Node test for the selection rule.
+- [x] Node test for the selection rule.
 
 ## Comments
+- 2026-12-01: Built; Node test with the 5-element example passes; Photoshop checks in RunLiveTest.

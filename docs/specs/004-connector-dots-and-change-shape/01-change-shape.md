@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
 
 # 01: Add / change: change selected cards' shape
@@ -10,6 +10,7 @@ shape, keeping texts, links, theme, scale and centre; card <-> note keeps all te
 
 - [ ] One and several cards change shape; arrows re-route.
 - [ ] Card -> note and note -> card keep all text.
-- [ ] Node tests for sizing and text conversion.
+- [x] Node tests for sizing and text conversion.
 
 ## Comments
+- 2026-12-01: Built; Node tests pass; Photoshop checks in RunLiveTest.
