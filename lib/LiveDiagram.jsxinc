@@ -477,9 +477,10 @@ LD.intoSet = function (layer, set) {
 // Vector shape layer from subpaths, inside `set`. Returns its layer ID.
 LD.drawShape = function (set, subs, name, fill, stroke, strokeW) {
     var doc = app.activeDocument, path = LD.makePath(doc, subs), layer;
+    LD.mark(name + ".path");
     try {
         doc.activeLayer = set;
-        path.select();
+        path.select(); LD.mark(name + ".selectPath");
         var C = LD.C, desc = new ActionDescriptor(), ref = new ActionReference();
         ref.putClass(LD.S("contentLayer"));
         desc.putReference(C("null"), ref);
@@ -487,10 +488,10 @@ LD.drawShape = function (set, subs, name, fill, stroke, strokeW) {
         type.putObject(C("Clr "), C("RGBC"), LD.rgbDesc(fill));
         using.putObject(C("Type"), LD.S("solidColorLayer"), type);
         desc.putObject(C("Usng"), LD.S("contentLayer"), using);
-        executeAction(C("Mk  "), desc, DialogModes.NO);
+        executeAction(C("Mk  "), desc, DialogModes.NO); LD.mark(name + ".shapeLayer");
         layer = doc.activeLayer;
         LD.intoSet(layer, set);
-        if (stroke && strokeW > 0) { try { LD.addStroke(stroke, strokeW); } catch (e1) {} }
+        if (stroke && strokeW > 0) { try { LD.addStroke(stroke, strokeW); } catch (e1) {} LD.mark(name + ".stroke"); }
     } catch (e) {
         layer = set.artLayers.add();
         doc.activeLayer = layer;
@@ -498,6 +499,7 @@ LD.drawShape = function (set, subs, name, fill, stroke, strokeW) {
     }
     layer.name = name;
     try { path.remove(); } catch (e2) {}
+    LD.mark(name + ".removePath");
     doc.activeLayer = layer;
     return LD.activeLayerId();
 };
@@ -542,24 +544,26 @@ LD.boxFactors = function (set) {
 
 // Paragraph text layer in box b (document pixels). Font sizes are given in points (px * 72 / resolution).
 LD.drawText = function (set, text, b, size, font, color, align, name) {
-    var res = app.activeDocument.resolution, pt = 72 / res, bf = LD.boxFactors(set);
-    var layer = set.artLayers.add();
-    layer.kind = LayerKind.TEXT;
+    var res = app.activeDocument.resolution, pt = 72 / res, bf = LD.boxFactors(set), M = LD.mark, n = name + ".";
+    M(n + "boxFactors");
+    var layer = set.artLayers.add(); M(n + "addLayer");
+    layer.kind = LayerKind.TEXT; M(n + "makeText");
     var t = layer.textItem;
-    t.kind = TextType.PARAGRAPHTEXT;
-    t.contents = String(text).replace(/\r\n|\n/g, "\r");
-    try { t.font = font; } catch (e) {}
-    t.size = new UnitValue(size * pt, "pt");
+    t.kind = TextType.PARAGRAPHTEXT; M(n + "paragraph");
+    t.contents = String(text).replace(/\r\n|\n/g, "\r"); M(n + "contents");
+    try { t.font = font; } catch (e) {} M(n + "font");
+    t.size = new UnitValue(size * pt, "pt"); M(n + "size");
     t.useAutoLeading = false;
-    t.leading = new UnitValue(Math.round(size * LD.cfg.lineHeight) * pt, "pt");
-    t.color = LD.solid(color);
-    t.justification = align === "center" ? Justification.CENTER : Justification.LEFT;
-    t.position = [new UnitValue(b.x * bf.pos, "px"), new UnitValue(b.y * bf.pos, "px")];
-    t.width = new UnitValue(b.w * bf.size, "px");
-    t.height = new UnitValue(b.h * bf.size, "px");
+    t.leading = new UnitValue(Math.round(size * LD.cfg.lineHeight) * pt, "pt"); M(n + "leading");
+    t.color = LD.solid(color); M(n + "color");
+    t.justification = align === "center" ? Justification.CENTER : Justification.LEFT; M(n + "justify");
+    t.position = [new UnitValue(b.x * bf.pos, "px"), new UnitValue(b.y * bf.pos, "px")]; M(n + "position");
+    t.width = new UnitValue(b.w * bf.size, "px"); M(n + "width");
+    t.height = new UnitValue(b.h * bf.size, "px"); M(n + "height");
     layer.name = name;
     app.activeDocument.activeLayer = layer;
-    return LD.activeLayerId();
+    var id = LD.activeLayerId(); M(n + "finish");
+    return id;
 };
 
 // ---------------------------------------------------------------- reading / writing the diagram
@@ -622,6 +626,7 @@ LD.buildCard = function (m, shape, f, head, body, groupId) {
         LD.intoSet(group, cards);
     }
     group.name = head ? String(head).split(/\r|\n/)[0] : "Note";
+    LD.mark("card.group");
     var isNote = shape === "note";
     var card = { id: 0, shape: shape, f: f, shapeId: 0, headId: 0, bodyId: 0 };
     app.activeDocument.activeLayer = group;
@@ -633,7 +638,9 @@ LD.buildCard = function (m, shape, f, head, body, groupId) {
     card.shapeId = LD.drawShape(group, [LD.geo.shapePoints(f, shape)], "shape",
         isNote ? c.noteFill : c.fill, isNote ? null : c.stroke, isNote ? 0 : c.strokeWidth);
     try { LD.layerById(card.shapeId).move(group, ElementPlacement.PLACEATEND); } catch (e) {}
-    card.f = LD.frameOf(card.shapeId) || f; // what Photoshop really made, so later comparisons are exact
+    LD.mark("card.order");
+    card.f = LD.frameOf(card.shapeId) || f;
+    LD.mark("card.frame"); // what Photoshop really made, so later comparisons are exact
     return card;
 };
 
@@ -651,6 +658,26 @@ LD.drawArrow = function (m, link) {
 
 // ---------------------------------------------------------------- actions
 
+// Step timer: LD.mark("step") records how long the work since the previous mark took. Used to find which
+// Photoshop call makes it wait (e.g. for the printer). LD.timing() lists all marks, LD.slowMarks() the slow ones.
+LD.marks = []; LD.lastMark = 0;
+LD.markReset = function () { LD.marks = []; LD.lastMark = new Date().getTime(); };
+LD.mark = function (label) {
+    var now = new Date().getTime();
+    LD.marks.push({ label: label, ms: now - (LD.lastMark || now) });
+    LD.lastMark = now;
+};
+LD.timing = function () {
+    var out = [];
+    for (var i = 0; i < LD.marks.length; i++) out.push(LD.marks[i].label + " " + LD.marks[i].ms);
+    return out.join(", ");
+};
+LD.slowMarks = function (limit) {
+    var out = [];
+    for (var i = 0; i < LD.marks.length; i++) if (LD.marks[i].ms > (limit || 400)) out.push(LD.marks[i].label + " " + LD.marks[i].ms + " ms");
+    return out;
+};
+
 LD.msg = function (s) { if (typeof LD_QUIET === "undefined" || !LD_QUIET) alert(s); LD.lastMessage = s; };
 
 // Runs fn(model) as one undo step, then saves the model.
@@ -660,15 +687,18 @@ LD.run = function (title, fn, opts) {
         if (!opts.newDoc) { LD.msg("Open a document first (or use an Add Card script, which makes one)."); return false; }
         app.documents.add(1600, 1000, 72, "Diagram", NewDocumentMode.RGB, DocumentFill.WHITE);
     }
+    LD.markReset();
     var doc = app.activeDocument;
-    var m = LD.load();
+    var m = LD.load(); LD.mark("load");
     if (!m) { if (opts.needDiagram) { LD.msg("This document has no live diagram yet. Add a card first."); return false; } m = LD.model.empty(); }
     var oldRuler = app.preferences.rulerUnits, oldType = app.preferences.typeUnits, oldDialogs = app.displayDialogs;
     app.preferences.rulerUnits = Units.PIXELS;
     app.preferences.typeUnits = TypeUnits.POINTS;
     app.displayDialogs = DialogModes.NO;
+    LD.mark("prefs");
     var sel = [];
     try { sel = LD.selectedIds(); } catch (e0) {}
+    LD.mark("selection");
     LD.ctx = { fn: fn, m: m, ok: false, err: null, sel: sel, title: title, ran: false };
     var wasBusy = $.global.LD_BUSY;
     $.global.LD_BUSY = true; // our own deletes/creates must never trigger the notifier handler mid-action
@@ -677,11 +707,13 @@ LD.run = function (title, fn, opts) {
         // No app.doProgress here: suspected of bringing back the "Waiting for printer connection" pop-up (user report).
         // The panel shows its own busy spinner instead.
         LD.history();
+        LD.mark("history.end");
     } finally {
         $.global.LD_BUSY = wasBusy;
         app.preferences.rulerUnits = oldRuler;
         app.preferences.typeUnits = oldType;
         app.displayDialogs = oldDialogs;
+        LD.mark("prefs.restore");
     }
     LD.ctx.ms = new Date().getTime() - t0;
     if (LD.ctx.err) LD.msg(title + " failed:\n" + LD.ctx.err);
@@ -698,13 +730,16 @@ LD.history = function () {
 LD.inner = function () {
     var ctx = LD.ctx;
     try {
-        LD.ensureSets(ctx.m);
-        LD.reconcile(ctx.m);
+        LD.mark("history.start");
+        LD.ensureSets(ctx.m); LD.mark("groups");
+        LD.reconcile(ctx.m); LD.mark("reconcile");
         var r = ctx.fn(ctx.m, ctx);
         ctx.ok = r !== false;
-        LD.save(ctx.m);
+        LD.mark("action.rest");
+        LD.save(ctx.m); LD.mark("save");
         if (ctx.select && ctx.select.length) LD.selectIds(ctx.select);
         else if (ctx.sel.length) LD.selectIds(ctx.sel);
+        LD.mark("select");
     } catch (e) {
         ctx.err = e + (e.line ? " (line " + e.line + ")" : "");
     }
@@ -874,8 +909,7 @@ LD.onEvent = function (eventName) {
         LD_QUIET = q;
         // A script run by a notifier changes the document but Photoshop doesn't repaint until the next click
         // (seen in the user's event log), so force a redraw.
-        var redraw = "redrawn";
-        try { app.refresh(); } catch (eR) { redraw = "redraw failed: " + eR; }
+        var redraw = "no refresh"; // app.refresh() took ~1 s on the user's machine and didn't fix the display
         LD.log("v5 " + ev + " updated " + n + " card(s) in " + LD.ctx.ms + " ms, touched " + (LD.touched || "-") + ", " + redraw + (LD.ctx && LD.ctx.err ? " ERROR " + LD.ctx.err : ""));
     } finally {
         $.global.LD_BUSY = false;

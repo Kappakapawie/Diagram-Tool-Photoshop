@@ -64,6 +64,10 @@ LDP.call = function (action, arg) {
     LD.lastMessage = "";
     var ok = false;
     try { ok = LD[action](arg); } catch (e) { return "ERR|" + e + (e.line ? " (line " + e.line + ")" : ""); }
-    if (LD.ctx && LD.ctx.err) return "ERR|" + LD.ctx.err;
-    return (ok ? "OK|" : "MSG|") + (LD.lastMessage || "Done");
+    // timing of every step, to find the one that makes Photoshop wait (printer pop-up)
+    var slow = LD.slowMarks ? LD.slowMarks(400) : [];
+    try { var f = new File(LDP.root + "/timing.txt"); f.open("w"); f.write(action + ": " + LD.timing() + "\n"); f.close(); } catch (eT) {}
+    var extra = slow.length ? " | Slow: " + slow.join(", ") : "";
+    if (LD.ctx && LD.ctx.err) return "ERR|" + LD.ctx.err + extra;
+    return (ok ? "OK|" : "MSG|") + (LD.lastMessage || "Done") + extra;
 };
