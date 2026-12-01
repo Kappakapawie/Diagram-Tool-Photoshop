@@ -94,3 +94,10 @@ LDP.setFollow = function (on) {
         return (ok ? "OK|" : "MSG|") + (on ? "Arrows follow automatically." : "Automatic following is off. Use Fix arrows after moving cards.");
     } catch (e) { return "ERR|" + e; }
 };
+
+LDP.setDots = function (on) {
+    var r = LDP.ensure();
+    if (r && r.indexOf("ERR|") === 0) return r;
+    $.global.LD_QUIET = true;
+    try { return ($.global.LD.setDots(on) ? "OK|" : "MSG|") + ($.global.LD.lastMessage || "Done"); } catch (e) { return "ERR|" + e; }
+};
