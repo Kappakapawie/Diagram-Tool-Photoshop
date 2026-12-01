@@ -266,7 +266,10 @@
     var b = e.target.closest("button[data-pt]");
     if (!b) return;
     if (b.classList.contains("used")) { show("This point is locked: an arrow uses it. Disconnect it first (delete the arrow's layer).", ""); return; }
-    run("LDP.togglePoint(" + (+b.dataset.pt) + ")");
+    var k = +b.dataset.pt, was = state.pts[k];
+    state.pts[k] = was === "on" ? "off" : "on"; // show the new colour at once; the refresh after the action confirms it
+    paint();
+    run("LDP.togglePoint(" + k + ")");
   };
   function applyText() {
     var hf = document.getElementById("hf").value, hs = document.getElementById("hs").value,
@@ -305,14 +308,18 @@
     });
     // keep the switches in step with the active document
     try { cep.addEventListener("documentAfterActivate", function () { if (!busyNow) refresh(); }); } catch (e) {}
-    // and the point picker with the selection: ask Photoshop to tell the panel about layer selections ("slct")
+    // and the point picker with everything that changes on the canvas: ask Photoshop to tell the panel about
+    // select, move, transform, make and delete. The automatic arrow update runs right after such an event, so the
+    // panel waits a moment before it asks for the new state.
     try {
       var timer = null, EXT = "com.livediagram.panel.main";
+      var tid = function (c) { return ((c.charCodeAt(0) << 24) >>> 0) + (c.charCodeAt(1) << 16) + (c.charCodeAt(2) << 8) + c.charCodeAt(3); };
       cep.addEventListener("com.adobe.PhotoshopJSONCallback" + EXT, function () {
-        if (busyNow) return;
-        clearTimeout(timer); timer = setTimeout(function () { refresh(); }, 150);
+        clearTimeout(timer);
+        timer = setTimeout(function again() { if (busyNow) { timer = setTimeout(again, 300); return; } refresh(); }, 400);
       });
-      cep.dispatchEvent({ type: "com.adobe.PhotoshopRegisterEvent", scope: "APPLICATION", appId: "PHXS", extensionId: EXT, data: "1936483188" });
+      cep.dispatchEvent({ type: "com.adobe.PhotoshopRegisterEvent", scope: "APPLICATION", appId: "PHXS", extensionId: EXT,
+                          data: ["slct", "move", "Trnf", "Mk  ", "Dlt "].map(tid).join(",") });
     } catch (e2) {}
     window.addEventListener("focus", function () { if (!busyNow) refresh(); });
   } else show("Open this panel inside Photoshop.", "err");

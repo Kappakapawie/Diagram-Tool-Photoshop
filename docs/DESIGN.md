@@ -32,3 +32,5 @@ Vision in `README.md`.
   ones exist; dragging one onto a card connects point to nearest point, onto empty space makes a connected card;
   detected in the same sync that re-attaches arrows, by looking at the selected (dragged) point only.
 - **Global text** (fonts + sizes) per document; **Export PNG** hides the points while saving a copy.
+- **Panel stays in step:** it registers for Photoshop's select / move / transform / make / delete events and refreshes
+  its state shortly after each (after the automatic update ran); picker clicks show the new colour at once.
