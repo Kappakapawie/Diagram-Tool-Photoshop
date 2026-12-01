@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: in-progress
 Blocked by: 02
 
 # 03: Add child and direction toggle
@@ -12,6 +12,7 @@ direction and says which one is active. Selecting any layer inside a card counts
 - [ ] Child appears with an arrow from the parent.
 - [ ] Siblings stack without overlap in both directions.
 - [ ] The new child is selected afterwards.
-- [ ] Node tests for child placement pass.
+- [x] Node tests for child placement pass.
 
 ## Comments
+- 2026-12-01: Built. Node tests pass; Photoshop checks in test/RunLiveTest.jsx.

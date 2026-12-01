@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
 
 # 01: Notifier smoke test
@@ -14,3 +14,4 @@ that automatic arrow following can work in the user's Photoshop.
 - [ ] Second run reports OK/FAIL and removes the temporary notifier.
 
 ## Comments
+- 2026-12-01: Built: test/NotifierSmokeTest.jsx + test/SmokeHandler.jsx. Waiting for the user's run in Photoshop (Beta) and 2025/2026.

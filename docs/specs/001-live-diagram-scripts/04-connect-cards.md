@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: in-progress
 Blocked by: 02
 
 # 04: Connect cards
@@ -9,7 +9,8 @@ Milestone M1 - goal G1.
 cards, chained in reading order; existing connections are not duplicated.
 
 - [ ] Two or more selected cards get chained arrows.
-- [ ] Arrows start and end on the card outlines for every shape (Node test).
+- [x] Arrows start and end on the card outlines for every shape (Node test).
 - [ ] Connecting already connected cards does nothing.
 
 ## Comments
+- 2026-12-01: Built. Node tests pass; Photoshop checks in test/RunLiveTest.jsx.

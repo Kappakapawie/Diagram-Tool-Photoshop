@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
 
 # 02: Add cards and notes
@@ -13,6 +13,7 @@ layers in a Diagram > Cards group, and remembers the card in document metadata. 
 - [ ] New cards never overlap existing cards.
 - [ ] Headline and body are separate editable text layers inside the card.
 - [ ] Same result at 72 and 144 ppi.
-- [ ] Node tests for free-spot placement and text boxes pass.
+- [x] Node tests for free-spot placement and text boxes pass.
 
 ## Comments
+- 2026-12-01: Built. Node tests pass; Photoshop checks are in test/RunLiveTest.jsx, waiting for the user's run.

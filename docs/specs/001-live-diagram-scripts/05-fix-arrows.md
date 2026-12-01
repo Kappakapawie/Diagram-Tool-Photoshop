@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: in-progress
 Blocked by: 03, 04
 
 # 05: Fix arrows (moves, resizes, deletes)
@@ -15,3 +15,4 @@ only) is what the notifier runs.
 - [ ] Photoshop scenario runner covers move, resize and delete at 72 and 144 ppi.
 
 ## Comments
+- 2026-12-01: Built (LD.sync / LD.refitCard / LD.reconcile). Photoshop scenarios in test/RunLiveTest.jsx.

@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: in-progress
 Blocked by: 01, 05
 
 # 06: Setup, Remove Setup and automatic following
@@ -13,3 +13,4 @@ unregisters only it. The handler exits at once for documents without a diagram a
 - [ ] Remove Setup leaves other notifiers alone.
 
 ## Comments
+- 2026-12-01: Built (Diagram - Setup / Remove Setup, lib/OnDiagramEvent.jsx). Needs the manual drag check after Setup.
