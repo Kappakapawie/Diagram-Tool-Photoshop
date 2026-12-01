@@ -1,0 +1,750 @@
+// LiveDiagram.jsxinc - shared core for the live diagram scripts ("Diagram - *.jsx").
+//
+// A card is a layer group in Diagram > Cards holding a vector shape layer, a headline text layer and a body text
+// layer. Arrows are vector shape layers in Diagram > Arrows (below the cards). The scripts remember cards and
+// connections in the document's File Info ("Instructions" field) by Photoshop layer ID, which survives renames,
+// moves and reordering.
+//
+// Plain ExtendScript (ES3): no let/const, no arrow functions, no Array.indexOf, no JSON object.
+// LD.geo is pure (no Photoshop calls) so it can be tested in Node.
+
+var LD = LD || {};
+
+// ---------------------------------------------------------------- settings (all look-and-feel numbers live here)
+
+LD.cfg = {
+    cardW: 260, cardH: 150,          // px, default card size (diamonds/circles get a bit more, see sizeFor)
+    gap: 60,                          // px between a parent and its child
+    siblingGap: 30,                   // px between stacked siblings / free cards
+    radius: 14,                       // px corner radius of rounded cards
+    pad: 14,                          // px inside the card
+    headSize: 20, headFont: "Arial-BoldMT",
+    bodySize: 13, bodyFont: "ArialMT",
+    lineHeight: 1.3,
+    headline: "Headline",
+    body: "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.",
+    noteText: "Note: lorem ipsum dolor sit amet, consectetur adipiscing elit.",
+    fill: "#ffffff", stroke: "#2b3a4a", strokeWidth: 2,
+    noteFill: "#fff4b8",
+    text: "#1b2733", bodyText: "#3d4b59",
+    line: "#2b3a4a", lineWidth: 3, arrowGap: 6,
+    direction: "R"                    // default for new diagrams: R = children to the right, D = below
+};
+
+// ---------------------------------------------------------------- pure geometry
+
+LD.geo = {};
+
+LD.geo.sizeFor = function (shape) {
+    var c = LD.cfg;
+    if (shape === "diamond") return { w: Math.round(c.cardW * 1.25), h: Math.round(c.cardH * 1.4) };
+    if (shape === "circle") return { w: Math.round(c.cardW * 1.05), h: Math.round(c.cardH * 1.3) };
+    if (shape === "note") return { w: c.cardW, h: Math.round(c.cardH * 0.8) };
+    return { w: c.cardW, h: c.cardH };
+};
+
+LD.geo.overlaps = function (a, b, margin) {
+    var m = margin || 0;
+    return a.x < b.x + b.w + m && b.x < a.x + a.w + m && a.y < b.y + b.h + m && b.y < a.y + a.h + m;
+};
+
+LD.geo.hitsAny = function (f, frames, margin) {
+    for (var i = 0; i < frames.length; i++) if (LD.geo.overlaps(f, frames[i], margin)) return true;
+    return false;
+};
+
+// First free spot for a w x h card, searching rings outward from (cx, cy) on a card-sized grid.
+LD.geo.freeSpot = function (cx, cy, w, h, frames) {
+    var g = LD.cfg.siblingGap, sx = w + g, sy = h + g;
+    for (var ring = 0; ring < 40; ring++) {
+        for (var j = -ring; j <= ring; j++) {
+            for (var i = -ring; i <= ring; i++) {
+                if (Math.max(Math.abs(i), Math.abs(j)) !== ring) continue;
+                var f = { x: Math.round(cx - w / 2 + i * sx), y: Math.round(cy - h / 2 + j * sy), w: w, h: h };
+                if (!LD.geo.hitsAny(f, frames, g / 2)) return f;
+            }
+        }
+    }
+    return { x: Math.round(cx - w / 2), y: Math.round(cy - h / 2), w: w, h: h };
+};
+
+// Where a new child of `parent` goes: one gap away in the direction, after its siblings, never on a card.
+LD.geo.childSpot = function (parent, w, h, dir, siblings, frames) {
+    var c = LD.cfg, f, i;
+    if (dir === "D") {
+        f = { x: parent.x + Math.round((parent.w - w) / 2), y: parent.y + parent.h + c.gap, w: w, h: h };
+        if (siblings.length) {
+            var maxR = -1e9;
+            for (i = 0; i < siblings.length; i++) maxR = Math.max(maxR, siblings[i].x + siblings[i].w);
+            f.x = maxR + c.siblingGap;
+        }
+        for (i = 0; i < 200 && LD.geo.hitsAny(f, frames, c.siblingGap / 2); i++) f.x += Math.round((w + c.siblingGap) / 4);
+    } else {
+        f = { x: parent.x + parent.w + c.gap, y: parent.y + Math.round((parent.h - h) / 2), w: w, h: h };
+        if (siblings.length) {
+            var maxB = -1e9;
+            for (i = 0; i < siblings.length; i++) maxB = Math.max(maxB, siblings[i].y + siblings[i].h);
+            f.y = maxB + c.siblingGap;
+        }
+        for (i = 0; i < 200 && LD.geo.hitsAny(f, frames, c.siblingGap / 2); i++) f.y += Math.round((h + c.siblingGap) / 4);
+    }
+    return f;
+};
+
+// Distance factor from a frame's centre along (dx, dy) to its outline.
+LD.geo.clipT = function (f, shape, dx, dy) {
+    var hw = f.w / 2, hh = f.h / 2, ax = Math.abs(dx), ay = Math.abs(dy);
+    if (ax < 1e-9 && ay < 1e-9) return 0;
+    if (shape === "circle") return 1 / Math.sqrt((dx * dx) / (hw * hw) + (dy * dy) / (hh * hh));
+    if (shape === "diamond") return 1 / (ax / hw + ay / hh);
+    return Math.min(ax > 1e-9 ? hw / ax : 1e9, ay > 1e-9 ? hh / ay : 1e9);
+};
+
+// Arrow line from card a to card b, edge to edge. Returns [x1, y1, x2, y2] or null when the cards overlap.
+LD.geo.arrowLine = function (fa, sa, fb, sb) {
+    var ax = fa.x + fa.w / 2, ay = fa.y + fa.h / 2, bx = fb.x + fb.w / 2, by = fb.y + fb.h / 2;
+    var dx = bx - ax, dy = by - ay, len = Math.sqrt(dx * dx + dy * dy), g = LD.cfg.arrowGap;
+    if (len < 1) return null;
+    var ta = LD.geo.clipT(fa, sa, dx, dy) * len + g, tb = LD.geo.clipT(fb, sb, -dx, -dy) * len + g;
+    if (ta + tb >= len - 8) return null;
+    return [ax + dx / len * ta, ay + dy / len * ta, bx - dx / len * tb, by - dy / len * tb];
+};
+
+// Point list helper: { x, y, l: in-handle, r: out-handle }.
+LD.geo.pt = function (x, y, lx, ly, rx, ry) {
+    return { x: x, y: y, l: [lx === undefined ? x : lx, ly === undefined ? y : ly], r: [rx === undefined ? x : rx, ry === undefined ? y : ry] };
+};
+
+LD.geo.shapePoints = function (f, shape) {
+    var P = LD.geo.pt, x0 = f.x, y0 = f.y, x1 = f.x + f.w, y1 = f.y + f.h, cx = f.x + f.w / 2, cy = f.y + f.h / 2, K = 0.5523;
+    if (shape === "diamond") return [P(cx, y0), P(x1, cy), P(cx, y1), P(x0, cy)];
+    if (shape === "circle") {
+        var hw = f.w / 2, hh = f.h / 2;
+        return [P(cx, y0, cx - K * hw, y0, cx + K * hw, y0), P(x1, cy, x1, cy - K * hh, x1, cy + K * hh),
+                P(cx, y1, cx + K * hw, y1, cx - K * hw, y1), P(x0, cy, x0, cy + K * hh, x0, cy - K * hh)];
+    }
+    var r = (shape === "round" || shape === "note") ? Math.min(LD.cfg.radius, f.w / 2, f.h / 2) : 0;
+    if (r <= 0.5) return [P(x0, y0), P(x1, y0), P(x1, y1), P(x0, y1)];
+    var k = K * r;
+    return [P(x0 + r, y0, x0 + r - k, y0, x0 + r, y0), P(x1 - r, y0, x1 - r, y0, x1 - r + k, y0),
+            P(x1, y0 + r, x1, y0 + r - k, x1, y0 + r), P(x1, y1 - r, x1, y1 - r, x1, y1 - r + k),
+            P(x1 - r, y1, x1 - r + k, y1, x1 - r, y1), P(x0 + r, y1, x0 + r, y1, x0 + r - k, y1),
+            P(x0, y1 - r, x0, y1 - r + k, x0, y1 - r), P(x0, y0 + r, x0, y0 + r, x0, y0 + r - k)];
+};
+
+// Arrow polygon(s): a thin quad for the line and a triangle head at the end.
+LD.geo.arrowPolys = function (line) {
+    var P = LD.geo.pt, lw = LD.cfg.lineWidth, x1 = line[0], y1 = line[1], x2 = line[2], y2 = line[3];
+    var dx = x2 - x1, dy = y2 - y1, len = Math.sqrt(dx * dx + dy * dy);
+    var ux = dx / len, uy = dy / len, px = -uy, py = ux, w = lw / 2;
+    var hl = Math.min(Math.max(10, lw * 4), len * 0.45), hw = hl * 0.45;
+    var ex = x2 - ux * hl * 0.9, ey = y2 - uy * hl * 0.9, bx = x2 - ux * hl, by = y2 - uy * hl;
+    return [
+        [P(x1 + px * w, y1 + py * w), P(ex + px * w, ey + py * w), P(ex - px * w, ey - py * w), P(x1 - px * w, y1 - py * w)],
+        [P(x2, y2), P(bx + px * hw, by + py * hw), P(bx - px * hw, by - py * hw)]
+    ];
+};
+
+// Text boxes inside a card: { head: {x,y,w,h}, body: {x,y,w,h}, align: "left"|"center" }.
+LD.geo.textBoxes = function (f, shape) {
+    var c = LD.cfg, inner;
+    if (shape === "diamond") inner = { x: f.x + f.w * 0.25, y: f.y + f.h * 0.25, w: f.w * 0.5, h: f.h * 0.5 };
+    else if (shape === "circle") inner = { x: f.x + f.w * 0.146, y: f.y + f.h * 0.146, w: f.w * 0.708, h: f.h * 0.708 };
+    else inner = { x: f.x + c.pad, y: f.y + c.pad, w: f.w - 2 * c.pad, h: f.h - 2 * c.pad };
+    if (shape !== "diamond" && shape !== "circle" && shape !== "note") { /* rect, round: as is */ }
+    if (shape === "note") return { head: null, body: LD.geo.roundBox(inner), align: "left" };
+    var headH = Math.min(Math.ceil(c.headSize * c.lineHeight * 2), Math.max(Math.ceil(c.headSize * c.lineHeight), inner.h * 0.45));
+    var head = { x: inner.x, y: inner.y, w: inner.w, h: headH };
+    var body = { x: inner.x, y: inner.y + headH + 4, w: inner.w, h: Math.max(c.bodySize * c.lineHeight, inner.h - headH - 4) };
+    return { head: LD.geo.roundBox(head), body: LD.geo.roundBox(body), align: (shape === "diamond" || shape === "circle") ? "center" : "left" };
+};
+
+LD.geo.roundBox = function (b) {
+    return { x: Math.round(b.x), y: Math.round(b.y), w: Math.max(10, Math.round(b.w)), h: Math.max(10, Math.round(b.h)) };
+};
+
+// Reading order for Connect: along the axis where the cards are spread out most.
+LD.geo.readingOrder = function (frames) {
+    var minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, i, idx = [];
+    for (i = 0; i < frames.length; i++) {
+        var cx = frames[i].x + frames[i].w / 2, cy = frames[i].y + frames[i].h / 2;
+        minX = Math.min(minX, cx); maxX = Math.max(maxX, cx); minY = Math.min(minY, cy); maxY = Math.max(maxY, cy);
+        idx.push(i);
+    }
+    var horiz = maxX - minX >= maxY - minY;
+    idx.sort(function (a, b) {
+        var fa = frames[a], fb = frames[b];
+        var d = horiz ? (fa.x + fa.w / 2) - (fb.x + fb.w / 2) : (fa.y + fa.h / 2) - (fb.y + fb.h / 2);
+        return d || a - b;
+    });
+    return idx;
+};
+
+// ---------------------------------------------------------------- diagram model (pure) + its text format
+
+// model = { dir, root, cardsSet, arrowsSet, cards: [{id, shape, shapeId, headId, bodyId, f:{x,y,w,h}}], links: [{from, to, arrow}] }
+LD.model = {};
+LD.model.MAGIC = "LIVEDIAGRAM v1";
+
+LD.model.empty = function () { return { dir: LD.cfg.direction, root: 0, cardsSet: 0, arrowsSet: 0, cards: [], links: [] }; };
+
+LD.model.serialize = function (m) {
+    var s = [LD.model.MAGIC, "dir " + m.dir, "sets " + m.root + " " + m.cardsSet + " " + m.arrowsSet], i;
+    for (i = 0; i < m.cards.length; i++) {
+        var c = m.cards[i];
+        s.push(["card", c.id, c.shape, c.shapeId, c.headId, c.bodyId, c.f.x, c.f.y, c.f.w, c.f.h].join(" "));
+    }
+    for (i = 0; i < m.links.length; i++) s.push(["link", m.links[i].from, m.links[i].to, m.links[i].arrow].join(" "));
+    return s.join("\n");
+};
+
+LD.model.parse = function (text) {
+    var lines = String(text || "").split(/\r\n|\r|\n/);
+    if (lines[0] !== LD.model.MAGIC) return null;
+    var m = LD.model.empty(), i, p;
+    function n(v) { var x = parseFloat(v); return isNaN(x) ? 0 : x; }
+    for (i = 1; i < lines.length; i++) {
+        p = lines[i].split(" ");
+        if (p[0] === "dir") m.dir = p[1] === "D" ? "D" : "R";
+        else if (p[0] === "sets") { m.root = n(p[1]); m.cardsSet = n(p[2]); m.arrowsSet = n(p[3]); }
+        else if (p[0] === "card" && p.length >= 10)
+            m.cards.push({ id: n(p[1]), shape: p[2], shapeId: n(p[3]), headId: n(p[4]), bodyId: n(p[5]), f: { x: n(p[6]), y: n(p[7]), w: n(p[8]), h: n(p[9]) } });
+        else if (p[0] === "link" && p.length >= 4) m.links.push({ from: n(p[1]), to: n(p[2]), arrow: n(p[3]) });
+    }
+    return m;
+};
+
+LD.model.card = function (m, id) {
+    for (var i = 0; i < m.cards.length; i++) if (m.cards[i].id === id) return m.cards[i];
+    return null;
+};
+
+// The card owning layer `layerId` (its group, shape or text layers), or null.
+LD.model.cardOfLayer = function (m, layerId) {
+    for (var i = 0; i < m.cards.length; i++) {
+        var c = m.cards[i];
+        if (c.id === layerId || c.shapeId === layerId || c.headId === layerId || c.bodyId === layerId) return c;
+    }
+    return null;
+};
+
+LD.model.linked = function (m, a, b) {
+    for (var i = 0; i < m.links.length; i++) {
+        var l = m.links[i];
+        if ((l.from === a && l.to === b) || (l.from === b && l.to === a)) return true;
+    }
+    return false;
+};
+
+LD.model.children = function (m, id) {
+    var out = [];
+    for (var i = 0; i < m.links.length; i++) {
+        if (m.links[i].from !== id) continue;
+        var c = LD.model.card(m, m.links[i].to);
+        if (c) out.push(c);
+    }
+    return out;
+};
+
+LD.model.frames = function (m, exceptId) {
+    var out = [];
+    for (var i = 0; i < m.cards.length; i++) if (m.cards[i].id !== exceptId) out.push(m.cards[i].f);
+    return out;
+};
+
+// ---------------------------------------------------------------- Photoshop helpers
+
+LD.C = function (s) { return charIDToTypeID(s); };
+LD.S = function (s) { return stringIDToTypeID(s); };
+
+LD.hex = function (h) {
+    h = String(h).replace(/^#/, "");
+    if (h.length === 3) h = h.charAt(0) + h.charAt(0) + h.charAt(1) + h.charAt(1) + h.charAt(2) + h.charAt(2);
+    if (!/^[0-9a-fA-F]{6}$/.test(h)) h = "000000";
+    return { r: parseInt(h.substr(0, 2), 16), g: parseInt(h.substr(2, 2), 16), b: parseInt(h.substr(4, 2), 16), hex: h };
+};
+LD.solid = function (h) { var c = new SolidColor(); c.rgb.hexValue = LD.hex(h).hex; return c; };
+LD.rgbDesc = function (h) {
+    var c = LD.hex(h), d = new ActionDescriptor();
+    d.putDouble(LD.C("Rd  "), c.r); d.putDouble(LD.C("Grn "), c.g); d.putDouble(LD.C("Bl  "), c.b);
+    return d;
+};
+
+LD.activeLayerId = function () {
+    var ref = new ActionReference();
+    ref.putProperty(LD.C("Prpr"), LD.S("layerID"));
+    ref.putEnumerated(LD.C("Lyr "), LD.C("Ordn"), LD.C("Trgt"));
+    return executeActionGet(ref).getInteger(LD.S("layerID"));
+};
+
+LD.layerDesc = function (id) {
+    try {
+        var ref = new ActionReference();
+        ref.putIdentifier(LD.C("Lyr "), id);
+        return executeActionGet(ref);
+    } catch (e) { return null; }
+};
+
+LD.exists = function (id) { return id > 0 && LD.layerDesc(id) !== null; };
+
+// Pixel frame of a layer's content, without layer effects.
+LD.frameOf = function (id) {
+    var d = LD.layerDesc(id);
+    if (!d) return null;
+    var key = d.hasKey(LD.S("boundsNoEffects")) ? "boundsNoEffects" : "bounds";
+    var b = d.getObjectValue(LD.S(key));
+    function v(k) { return b.getUnitDoubleValue(LD.S(k)); }
+    var x0 = v("left"), y0 = v("top"), x1 = v("right"), y1 = v("bottom");
+    if (x1 - x0 < 1 || y1 - y0 < 1) return null;
+    return { x: Math.round(x0), y: Math.round(y0), w: Math.round(x1 - x0), h: Math.round(y1 - y0) };
+};
+
+LD.textOf = function (id) {
+    var d = LD.layerDesc(id);
+    if (!d || !d.hasKey(LD.S("textKey"))) return null;
+    return d.getObjectValue(LD.S("textKey")).getString(LD.S("textKey"));
+};
+
+LD.selectId = function (id, add) {
+    var desc = new ActionDescriptor(), ref = new ActionReference();
+    ref.putIdentifier(LD.C("Lyr "), id);
+    desc.putReference(LD.C("null"), ref);
+    if (add) desc.putEnumerated(LD.S("selectionModifier"), LD.S("selectionModifierType"), LD.S("addToSelection"));
+    desc.putBoolean(LD.C("MkVs"), false);
+    executeAction(LD.C("slct"), desc, DialogModes.NO);
+};
+
+LD.selectIds = function (ids) {
+    var first = true;
+    for (var i = 0; i < ids.length; i++) {
+        if (!LD.exists(ids[i])) continue;
+        try { LD.selectId(ids[i], !first); first = false; } catch (e) {}
+    }
+};
+
+LD.layerById = function (id) { LD.selectId(id, false); return app.activeDocument.activeLayer; };
+
+LD.deleteId = function (id) {
+    if (!LD.exists(id)) return;
+    var desc = new ActionDescriptor(), ref = new ActionReference();
+    ref.putIdentifier(LD.C("Lyr "), id);
+    desc.putReference(LD.C("null"), ref);
+    executeAction(LD.C("Dlt "), desc, DialogModes.NO);
+};
+
+// IDs of all selected layers (empty if none).
+LD.selectedIds = function () {
+    var out = [], ref = new ActionReference();
+    ref.putEnumerated(LD.C("Dcmn"), LD.C("Ordn"), LD.C("Trgt"));
+    var d = executeActionGet(ref), hasBg = true;
+    try { app.activeDocument.backgroundLayer; } catch (e) { hasBg = false; }
+    if (d.hasKey(LD.S("targetLayersIDs"))) {
+        var ids = d.getList(LD.S("targetLayersIDs"));
+        for (var k = 0; k < ids.count; k++) out.push(ids.getReference(k).getIdentifier());
+    } else if (d.hasKey(LD.S("targetLayers"))) {
+        var list = d.getList(LD.S("targetLayers"));
+        for (var i = 0; i < list.count; i++) {
+            var r = new ActionReference();
+            r.putIndex(LD.C("Lyr "), list.getReference(i).getIndex() + (hasBg ? 0 : 1));
+            try { out.push(executeActionGet(r).getInteger(LD.S("layerID"))); } catch (e2) {}
+        }
+    } else {
+        try { out.push(LD.activeLayerId()); } catch (e3) {}
+    }
+    return out;
+};
+
+LD.makePath = function (doc, subs) {
+    var infos = [], f = 72 / doc.resolution;
+    for (var s = 0; s < subs.length; s++) {
+        var pts = [];
+        for (var i = 0; i < subs[s].length; i++) {
+            var p = subs[s][i], pi = new PathPointInfo();
+            pi.kind = PointKind.CORNERPOINT;
+            pi.anchor = [p.x * f, p.y * f];
+            pi.leftDirection = [p.r[0] * f, p.r[1] * f];   // Photoshop: leftDirection = handle towards the next point
+            pi.rightDirection = [p.l[0] * f, p.l[1] * f];
+            pts.push(pi);
+        }
+        var sp = new SubPathInfo();
+        sp.closed = true; sp.operation = ShapeOperation.SHAPEADD; sp.entireSubPath = pts;
+        infos.push(sp);
+    }
+    return doc.pathItems.add("ld-tmp", infos);
+};
+
+LD.addStroke = function (color, size) {
+    var C = LD.C, desc = new ActionDescriptor(), ref = new ActionReference();
+    ref.putProperty(C("Prpr"), C("Lefx"));
+    ref.putEnumerated(C("Lyr "), C("Ordn"), C("Trgt"));
+    desc.putReference(C("null"), ref);
+    var fx = new ActionDescriptor(), st = new ActionDescriptor();
+    fx.putUnitDouble(C("Scl "), C("#Prc"), 100);
+    st.putBoolean(C("enab"), true);
+    st.putEnumerated(C("Styl"), C("FStl"), C("InsF"));
+    st.putEnumerated(C("PntT"), C("FrFl"), C("SClr"));
+    st.putEnumerated(C("Md  "), C("BlnM"), C("Nrml"));
+    st.putUnitDouble(C("Opct"), C("#Prc"), 100);
+    st.putUnitDouble(C("Sz  "), C("#Pxl"), size);
+    st.putObject(C("Clr "), C("RGBC"), LD.rgbDesc(color));
+    fx.putObject(C("FrFX"), C("FrFX"), st);
+    desc.putObject(C("T   "), C("Lefx"), fx);
+    executeAction(C("setd"), desc, DialogModes.NO);
+};
+
+LD.intoSet = function (layer, set) {
+    try { if (layer.parent !== set) layer.move(set, ElementPlacement.INSIDE); } catch (e) {}
+};
+
+// Vector shape layer from subpaths, inside `set`. Returns its layer ID.
+LD.drawShape = function (set, subs, name, fill, stroke, strokeW) {
+    var doc = app.activeDocument, path = LD.makePath(doc, subs), layer;
+    try {
+        doc.activeLayer = set;
+        path.select();
+        var C = LD.C, desc = new ActionDescriptor(), ref = new ActionReference();
+        ref.putClass(LD.S("contentLayer"));
+        desc.putReference(C("null"), ref);
+        var using = new ActionDescriptor(), type = new ActionDescriptor();
+        type.putObject(C("Clr "), C("RGBC"), LD.rgbDesc(fill));
+        using.putObject(C("Type"), LD.S("solidColorLayer"), type);
+        desc.putObject(C("Usng"), LD.S("contentLayer"), using);
+        executeAction(C("Mk  "), desc, DialogModes.NO);
+        layer = doc.activeLayer;
+        LD.intoSet(layer, set);
+        if (stroke && strokeW > 0) { try { LD.addStroke(stroke, strokeW); } catch (e1) {} }
+    } catch (e) {
+        layer = set.artLayers.add();
+        doc.activeLayer = layer;
+        path.fillPath(LD.solid(fill), ColorBlendMode.NORMAL, 100, true, 0, true, true);
+    }
+    layer.name = name;
+    try { path.remove(); } catch (e2) {}
+    doc.activeLayer = layer;
+    return LD.activeLayerId();
+};
+
+// Paragraph text layer in box b (pixels; the document is at 72 ppi while LD.run works, so px = pt).
+LD.drawText = function (set, text, b, size, font, color, align, name) {
+    var layer = set.artLayers.add();
+    layer.kind = LayerKind.TEXT;
+    var t = layer.textItem;
+    t.kind = TextType.PARAGRAPHTEXT;
+    t.contents = String(text).replace(/\r\n|\n/g, "\r");
+    try { t.font = font; } catch (e) {}
+    t.size = new UnitValue(size, "pt");
+    t.useAutoLeading = false;
+    t.leading = new UnitValue(Math.round(size * LD.cfg.lineHeight), "pt");
+    t.color = LD.solid(color);
+    t.justification = align === "center" ? Justification.CENTER : Justification.LEFT;
+    t.position = [new UnitValue(b.x, "px"), new UnitValue(b.y, "px")];
+    t.width = new UnitValue(b.w, "px");
+    t.height = new UnitValue(b.h, "px");
+    layer.name = name;
+    app.activeDocument.activeLayer = layer;
+    return LD.activeLayerId();
+};
+
+// ---------------------------------------------------------------- reading / writing the diagram
+
+LD.load = function () {
+    var doc = app.activeDocument, m = null;
+    try { m = LD.model.parse(doc.info.instructions); } catch (e) {}
+    return m;
+};
+
+LD.save = function (m) { app.activeDocument.info.instructions = LD.model.serialize(m); };
+
+LD.hasDiagram = function () {
+    try { return String(app.activeDocument.info.instructions).indexOf(LD.model.MAGIC) === 0; } catch (e) { return false; }
+};
+
+// Make sure Diagram > Arrows (bottom) and Diagram > Cards (top) exist.
+LD.ensureSets = function (m) {
+    var doc = app.activeDocument;
+    if (!LD.exists(m.root)) {
+        var root = doc.layerSets.add(); root.name = "Diagram";
+        doc.activeLayer = root; m.root = LD.activeLayerId();
+        m.cardsSet = 0; m.arrowsSet = 0;
+    }
+    var rootSet = LD.layerById(m.root);
+    if (!LD.exists(m.arrowsSet)) {
+        var a = rootSet.layerSets.add(); a.name = "Arrows";
+        try { a.move(rootSet, ElementPlacement.PLACEATEND); } catch (e1) {}
+        doc.activeLayer = a; m.arrowsSet = LD.activeLayerId();
+    }
+    if (!LD.exists(m.cardsSet)) {
+        rootSet = LD.layerById(m.root);
+        var c = rootSet.layerSets.add(); c.name = "Cards";
+        try { c.move(rootSet, ElementPlacement.PLACEATBEGINNING); } catch (e2) {}
+        doc.activeLayer = c; m.cardsSet = LD.activeLayerId();
+    }
+};
+
+// Drop cards whose group or shape is gone, and links whose card or arrow is gone (deleting leftover arrows).
+LD.reconcile = function (m) {
+    var keep = [], i;
+    for (i = 0; i < m.cards.length; i++) if (LD.exists(m.cards[i].id) && LD.exists(m.cards[i].shapeId)) keep.push(m.cards[i]);
+    m.cards = keep;
+    var links = [];
+    for (i = 0; i < m.links.length; i++) {
+        var l = m.links[i];
+        var ok = LD.model.card(m, l.from) && LD.model.card(m, l.to) && LD.exists(l.arrow);
+        if (ok) links.push(l); else LD.deleteId(l.arrow);
+    }
+    m.links = links;
+};
+
+// Build the layers of a card at frame f. Keeps the given texts. Returns the card record.
+LD.buildCard = function (m, shape, f, head, body, groupId) {
+    var c = LD.cfg, group;
+    if (groupId && LD.exists(groupId)) group = LD.layerById(groupId);
+    else {
+        var cards = LD.layerById(m.cardsSet);
+        group = cards.layerSets.add();
+        LD.intoSet(group, cards);
+    }
+    group.name = head ? String(head).split(/\r|\n/)[0] : "Note";
+    var isNote = shape === "note";
+    var card = { id: 0, shape: shape, f: f, shapeId: 0, headId: 0, bodyId: 0 };
+    app.activeDocument.activeLayer = group;
+    card.id = LD.activeLayerId();
+    var tb = LD.geo.textBoxes(f, shape);
+    // texts first, then the shape: each new layer goes on top inside the group, so add the shape last and move it down
+    if (tb.head) card.headId = LD.drawText(group, head, tb.head, c.headSize, c.headFont, c.text, tb.align, "headline");
+    card.bodyId = LD.drawText(group, body, tb.body, c.bodySize, c.bodyFont, isNote ? c.text : c.bodyText, tb.align, "text");
+    card.shapeId = LD.drawShape(group, [LD.geo.shapePoints(f, shape)], "shape",
+        isNote ? c.noteFill : c.fill, isNote ? null : c.stroke, isNote ? 0 : c.strokeWidth);
+    try { LD.layerById(card.shapeId).move(group, ElementPlacement.PLACEATEND); } catch (e) {}
+    card.f = LD.frameOf(card.shapeId) || f; // what Photoshop really made, so later comparisons are exact
+    return card;
+};
+
+LD.drawArrow = function (m, link) {
+    var a = LD.model.card(m, link.from), b = LD.model.card(m, link.to);
+    LD.deleteId(link.arrow);
+    link.arrow = 0;
+    if (!a || !b) return;
+    var line = LD.geo.arrowLine(a.f, a.shape, b.f, b.shape);
+    if (!line) return; // overlapping cards: no visible arrow, the link is kept
+    link.arrow = LD.drawShape(LD.layerById(m.arrowsSet), LD.geo.arrowPolys(line), "arrow", LD.cfg.line, null, 0);
+};
+
+// ---------------------------------------------------------------- actions
+
+LD.msg = function (s) { if (typeof LD_QUIET === "undefined" || !LD_QUIET) alert(s); LD.lastMessage = s; };
+
+// Runs fn(model) as one undo step at 72 ppi (restored afterwards), then saves the model.
+LD.run = function (title, fn, opts) {
+    opts = opts || {};
+    if (!app.documents.length) {
+        if (!opts.newDoc) { LD.msg("Open a document first (or use an Add Card script, which makes one)."); return false; }
+        app.documents.add(1600, 1000, 72, "Diagram", NewDocumentMode.RGB, DocumentFill.WHITE);
+    }
+    var doc = app.activeDocument;
+    var m = LD.load();
+    if (!m) { if (opts.needDiagram) { LD.msg("This document has no live diagram yet. Add a card first."); return false; } m = LD.model.empty(); }
+    var oldRuler = app.preferences.rulerUnits, oldType = app.preferences.typeUnits, oldDialogs = app.displayDialogs;
+    app.preferences.rulerUnits = Units.PIXELS;
+    app.preferences.typeUnits = TypeUnits.POINTS;
+    app.displayDialogs = DialogModes.NO;
+    var sel = [];
+    try { sel = LD.selectedIds(); } catch (e0) {}
+    LD.ctx = { fn: fn, m: m, ok: false, err: null, sel: sel };
+    var wasBusy = $.global.LD_BUSY;
+    $.global.LD_BUSY = true; // our own deletes/creates must never trigger the notifier handler mid-action
+    try {
+        doc.suspendHistory(title, "LD.inner()");
+    } finally {
+        $.global.LD_BUSY = wasBusy;
+        app.preferences.rulerUnits = oldRuler;
+        app.preferences.typeUnits = oldType;
+        app.displayDialogs = oldDialogs;
+    }
+    if (LD.ctx.err) LD.msg(title + " failed:\n" + LD.ctx.err);
+    return LD.ctx.ok;
+};
+
+LD.inner = function () {
+    var doc = app.activeDocument, res = doc.resolution, ctx = LD.ctx;
+    if (res !== 72) doc.resizeImage(undefined, undefined, 72, ResampleMethod.NONE);
+    try {
+        LD.ensureSets(ctx.m);
+        LD.reconcile(ctx.m);
+        var r = ctx.fn(ctx.m, ctx);
+        ctx.ok = r !== false;
+        LD.save(ctx.m);
+        if (ctx.select && ctx.select.length) LD.selectIds(ctx.select);
+        else if (ctx.sel.length) LD.selectIds(ctx.sel);
+    } catch (e) {
+        ctx.err = e + (e.line ? " (line " + e.line + ")" : "");
+    } finally {
+        if (res !== 72) doc.resizeImage(undefined, undefined, res, ResampleMethod.NONE);
+    }
+};
+
+LD.docCenter = function () {
+    var d = app.activeDocument;
+    return { x: d.width.as("px") / 2, y: d.height.as("px") / 2 };
+};
+
+LD.addCard = function (shape) {
+    return LD.run("Add Card", function (m, ctx) {
+        var s = LD.geo.sizeFor(shape), c = LD.docCenter();
+        var f = LD.geo.freeSpot(c.x, c.y, s.w, s.h, LD.model.frames(m));
+        var head = shape === "note" ? null : LD.cfg.headline;
+        var body = shape === "note" ? LD.cfg.noteText : LD.cfg.body;
+        var card = LD.buildCard(m, shape, f, head, body);
+        m.cards.push(card);
+        ctx.select = [card.id];
+    }, { newDoc: true });
+};
+
+LD.selectedCards = function (m, ids) {
+    var out = [], seen = {};
+    for (var i = 0; i < ids.length; i++) {
+        var c = LD.model.cardOfLayer(m, ids[i]);
+        if (c && !seen[c.id]) { seen[c.id] = true; out.push(c); }
+    }
+    return out;
+};
+
+LD.addChild = function () {
+    return LD.run("Add Child", function (m, ctx) {
+        var sel = LD.selectedCards(m, ctx.sel);
+        if (!sel.length) { LD.msg("Select a card first (any layer inside it)."); return false; }
+        var parent = sel[0], shape = parent.shape;
+        var s = LD.geo.sizeFor(shape);
+        var sibs = LD.model.children(m, parent.id), sf = [];
+        for (var i = 0; i < sibs.length; i++) sf.push(sibs[i].f);
+        var f = LD.geo.childSpot(parent.f, s.w, s.h, m.dir, sf, LD.model.frames(m));
+        var card = LD.buildCard(m, shape, f, shape === "note" ? null : LD.cfg.headline, shape === "note" ? LD.cfg.noteText : LD.cfg.body);
+        m.cards.push(card);
+        var link = { from: parent.id, to: card.id, arrow: 0 };
+        m.links.push(link);
+        LD.drawArrow(m, link);
+        ctx.select = [card.id];
+    }, { needDiagram: true });
+};
+
+LD.connect = function () {
+    return LD.run("Connect", function (m, ctx) {
+        var sel = LD.selectedCards(m, ctx.sel);
+        if (sel.length < 2) { LD.msg("Select two or more cards to connect (Ctrl/Cmd-click in the Layers panel)."); return false; }
+        var frames = [];
+        for (var i = 0; i < sel.length; i++) frames.push(sel[i].f);
+        var order = LD.geo.readingOrder(frames);
+        for (i = 0; i + 1 < order.length; i++) {
+            var a = sel[order[i]], b = sel[order[i + 1]];
+            if (LD.model.linked(m, a.id, b.id)) continue;
+            var link = { from: a.id, to: b.id, arrow: 0 };
+            m.links.push(link);
+            LD.drawArrow(m, link);
+        }
+    }, { needDiagram: true });
+};
+
+LD.toggleDirection = function () {
+    var dir = null;
+    var ok = LD.run("Toggle Direction", function (m) { m.dir = m.dir === "D" ? "R" : "D"; dir = m.dir; }, { needDiagram: true });
+    if (ok) LD.msg("New children now go " + (dir === "D" ? "BELOW (flowchart)" : "to the RIGHT (mind map / tree)") + ".");
+    return ok;
+};
+
+// Brings the diagram up to date with the canvas. all = true re-draws every arrow (Fix Arrows);
+// otherwise only arrows of cards that moved or were resized (the automatic handler). Returns the number of changed cards.
+LD.sync = function (m, all) {
+    var changed = {}, n = 0, i;
+    for (i = 0; i < m.cards.length; i++) {
+        var c = m.cards[i], f = LD.frameOf(c.shapeId);
+        if (!f) continue;
+        var resized = Math.abs(f.w - c.f.w) > 1 || Math.abs(f.h - c.f.h) > 1;
+        var moved = Math.abs(f.x - c.f.x) > 0 || Math.abs(f.y - c.f.y) > 0;
+        if (resized) LD.refitCard(m, c, f);
+        else c.f = f;
+        if (resized || moved) { changed[c.id] = true; n++; }
+    }
+    for (i = 0; i < m.links.length; i++) {
+        var l = m.links[i];
+        if (all || changed[l.from] || changed[l.to]) LD.drawArrow(m, l);
+    }
+    if (all) { // keep the Layers panel readable: card groups are named after their headline
+        for (i = 0; i < m.cards.length; i++) {
+            var h = m.cards[i].headId ? LD.textOf(m.cards[i].headId) : null;
+            if (h) try { LD.layerById(m.cards[i].id).name = String(h).split(/\r|\n/)[0]; } catch (e) {}
+        }
+    }
+    return n;
+};
+
+// A card was resized (its text got stretched): redraw the shape at the new frame and re-flow the texts at default sizes.
+LD.refitCard = function (m, c, f) {
+    var head = c.headId ? LD.textOf(c.headId) : null, body = LD.textOf(c.bodyId);
+    if (head === null && c.shape !== "note") head = LD.cfg.headline;
+    if (body === null) body = c.shape === "note" ? LD.cfg.noteText : LD.cfg.body;
+    LD.deleteId(c.headId); LD.deleteId(c.bodyId); LD.deleteId(c.shapeId);
+    var fresh = LD.buildCard(m, c.shape, f, head, body, c.id);
+    c.f = f; c.shapeId = fresh.shapeId; c.headId = fresh.headId; c.bodyId = fresh.bodyId;
+};
+
+LD.fixArrows = function () {
+    return LD.run("Fix Arrows", function (m) { LD.sync(m, true); }, { needDiagram: true });
+};
+
+// Called by the notifier after move / transform / delete. Must be fast and silent for everything else.
+LD.onEvent = function () {
+    if ($.global.LD_BUSY) return;
+    if (!app.documents.length || !LD.hasDiagram()) return;
+    $.global.LD_BUSY = true;
+    try {
+        var m = LD.load(), dirty = false, i;
+        if (!m) return;
+        // cheap check first: did any card frame change or anything disappear?
+        for (i = 0; i < m.cards.length && !dirty; i++) {
+            var f = LD.frameOf(m.cards[i].shapeId);
+            if (!f || f.x !== m.cards[i].f.x || f.y !== m.cards[i].f.y || Math.abs(f.w - m.cards[i].f.w) > 1 || Math.abs(f.h - m.cards[i].f.h) > 1) dirty = true;
+        }
+        for (i = 0; i < m.links.length && !dirty; i++) if (!LD.exists(m.links[i].arrow)) dirty = true;
+        if (!dirty) return;
+        var q = typeof LD_QUIET !== "undefined" ? LD_QUIET : undefined;
+        LD_QUIET = true;
+        $.global.LD_BUSY = false;
+        LD.run("Fix Arrows", function (m2) { LD.sync(m2, false); }, { needDiagram: true });
+        LD_QUIET = q;
+    } finally {
+        $.global.LD_BUSY = false;
+    }
+};
+
+// ---------------------------------------------------------------- setup (notifiers)
+
+LD.EVENTS = ["move", "Trnf", "Dlt "];
+
+LD.isOurNotifier = function (n) {
+    try { return String(File(n.eventFile).name) === "OnDiagramEvent.jsx"; } catch (e) { return false; }
+};
+
+LD.removeNotifiers = function () {
+    var removed = 0;
+    for (var i = app.notifiers.length - 1; i >= 0; i--) {
+        if (LD.isOurNotifier(app.notifiers[i])) { app.notifiers[i].remove(); removed++; }
+    }
+    return removed;
+};
+
+// `handler` is lib/OnDiagramEvent.jsx, resolved by the calling script (its own $.fileName is reliable).
+LD.setup = function (handler) {
+    var f = handler;
+    if (!f.exists) { LD.msg("Can't find " + f.fsName + ".\nKeep the lib folder next to the Diagram scripts."); return false; }
+    LD.removeNotifiers();
+    for (var i = 0; i < LD.EVENTS.length; i++) app.notifiers.add(LD.EVENTS[i], f);
+    app.notifiersEnabled = true;
+    LD.msg("Live diagrams are on.\nArrows now follow when you move or resize cards.\n\n(If you move this folder, run Setup again.)");
+    return true;
+};
+
+LD.unsetup = function () {
+    var n = LD.removeNotifiers();
+    LD.msg(n ? "Live diagrams are off. Use \"Diagram - Fix Arrows\" after moving cards." : "Live diagrams were not set up.");
+    return true;
+};
