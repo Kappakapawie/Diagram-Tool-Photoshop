@@ -73,3 +73,10 @@ clicked, so mismatches are visible and fixable from the panel.
 ## 0014: The picker is the wanted state
 Refines 0013 after the user's description: blue = the card has a point there (missing ones are created as soon as
 the card is selected), grey = no point (an unlocked one is removed). A click flips blue/grey; locked points stay.
+
+## 0015: One busy flag for all script engines; strict layer existence
+The user's Layers panel showed only "point 6" while the picker claimed 8 points. The panel runs in its own
+ExtendScript engine; the notifier fired during its action (in the main engine, where $.global.LD_BUSY was not set),
+loaded the old diagram data and removed the new points; and LD.exists accepted stale ids. Now LD.run sets a busy
+flag in Photoshop's shared custom options (60 s expiry) that the notifier respects, and a layer only exists if
+Photoshop returns exactly that id.

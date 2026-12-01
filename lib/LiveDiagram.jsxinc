@@ -651,7 +651,13 @@ LD.layerDesc = function (id) {
     } catch (e) { return null; }
 };
 
-LD.exists = function (id) { return id > 0 && LD.layerDesc(id) !== null; };
+// Only true if Photoshop returns exactly this layer (a stale id must never count as existing).
+LD.exists = function (id) {
+    if (!(id > 0)) return false;
+    var d = LD.layerDesc(id);
+    if (!d) return false;
+    try { return d.getInteger(LD.S("layerID")) === id; } catch (e) { return false; }
+};
 
 // Pixel frame of a layer's content, without layer effects.
 LD.frameOf = function (id) {
@@ -1124,6 +1130,8 @@ LD.run = function (title, fn, opts) {
     LD.ctx = { fn: fn, m: m, ok: false, err: null, sel: sel, title: title, ran: false };
     var wasBusy = $.global.LD_BUSY;
     $.global.LD_BUSY = true; // our own deletes/creates must never trigger the notifier handler mid-action
+    var ownBusy = !LD.appBusy();
+    if (ownBusy) LD.setAppBusy(true); // ...also not one running in another script engine
     var t0 = new Date().getTime();
     try {
         // No app.doProgress here: suspected of bringing back the "Waiting for printer connection" pop-up (user report).
@@ -1131,6 +1139,7 @@ LD.run = function (title, fn, opts) {
         LD.history();
         LD.mark("history.end");
     } finally {
+        if (ownBusy) LD.setAppBusy(false);
         $.global.LD_BUSY = wasBusy;
         app.preferences.rulerUnits = oldRuler;
         app.preferences.typeUnits = oldType;
@@ -1140,6 +1149,21 @@ LD.run = function (title, fn, opts) {
     LD.ctx.ms = new Date().getTime() - t0;
     if (LD.ctx.err) LD.msg(title + " failed:\n" + LD.ctx.err);
     return LD.ctx.ok;
+};
+
+// "An action is running" for every script engine (the panel's and the notifier's): Photoshop's custom options are
+// shared, $.global is not. The notifier waits while it's set, so it never works on half-saved diagram data.
+// Older than 60 s counts as stale (a crashed action must not block forever).
+LD.BUSY_KEY = "LiveDiagramBusy-7f3a";
+LD.setAppBusy = function (on) {
+    try {
+        var d = new ActionDescriptor();
+        d.putDouble(LD.S("until"), on ? new Date().getTime() + 60000 : 0);
+        app.putCustomOptions(LD.BUSY_KEY, d, false);
+    } catch (e) {}
+};
+LD.appBusy = function () {
+    try { return app.getCustomOptions(LD.BUSY_KEY).getDouble(LD.S("until")) > new Date().getTime(); } catch (e) { return false; }
 };
 
 LD.history = function () {
@@ -1549,6 +1573,7 @@ LD.log = function (line) {
 LD.onEvent = function (eventName) {
     var ev = eventName || "?";
     if ($.global.LD_BUSY) { LD.log(ev + " skipped (busy)"); return; }
+    if (LD.appBusy()) { LD.log(ev + " skipped (an action is running in another engine)"); return; }
     if (!app.documents.length || !LD.hasDiagram()) return;
     $.global.LD_BUSY = true;
     try {
