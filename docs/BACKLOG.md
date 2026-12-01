@@ -2,7 +2,7 @@
 
 Format: `- [source, YYYY-MM-DD] item`, newest at the top.
 
-- [user, 2026-12-01] Printer pop-up: cause found (whole document descriptor read when getting the selection, 3.7 s); fixed by reading single properties (decision 0009) - waiting for the user's confirmation.
+- [user, 2026-12-01] Printer pop-up: cause found (whole document descriptor read when getting the selection, 3.7 s); fixed by reading single properties (decision 0009) - confirmed fixed by the user.
 - [grill, 2026-12-01] Possible fix for the open display problem: panel-driven arrow following (user chose buttons only for M2)
 - [user, 2026-12-01] OPEN PROBLEM (blocks closing ticket 06 / G2): after moving a card by its group (folder), the
   arrows are updated at once (events.log: "move updated N card(s)") but Photoshop only shows them after the user
