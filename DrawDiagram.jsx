@@ -509,11 +509,13 @@ DD.drawText = function (doc, set, text, cx, cy, size, o, color) {
     t.kind = TextType.POINTTEXT;
     t.contents = lines.join("\r");
     try { t.font = o.font; } catch (e) {}
-    t.size = size;
+    // give sizes explicitly in points: a plain number is read as points in some versions (2x too big at 144 ppi)
+    var pt = 72 / doc.resolution;
+    t.size = new UnitValue(size * pt, "pt");
     t.color = DD.solid(color);
     t.justification = Justification.CENTER;
     t.useAutoLeading = false;
-    t.leading = lead;
+    t.leading = new UnitValue(lead * pt, "pt");
     t.position = [cx, cy - (lines.length - 1) * lead / 2 + size * 0.35];
     layer.name = lines.join(" ");
     return layer;
