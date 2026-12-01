@@ -23,3 +23,8 @@ UXP plugins can only be installed through the Creative Cloud desktop app (UXP De
 installer agent), which the user refuses to use. ExtendScript is proven on the user's machine and Adobe has no
 plans to remove it, so the core is `.jsx` scripts with notifiers for live arrows; a CEP panel may be added later as
 an optional shell over the same scripts.
+
+## 0006: Never change the document resolution
+Temporarily switching documents to 72 ppi made Photoshop query the Windows default printer on every action
+("Waiting for printer connection" pop-ups). The scripts now scale paths and font sizes by 72 / resolution and
+measure once how Photoshop scales paragraph text boxes at that resolution.

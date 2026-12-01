@@ -424,22 +424,61 @@ LD.drawShape = function (set, subs, name, fill, stroke, strokeW) {
     return LD.activeLayerId();
 };
 
-// Paragraph text layer in box b (pixels; the document is at 72 ppi while LD.run works, so px = pt).
+// How Photoshop scales a paragraph text box's position and size at this resolution. Versions differ (some read
+// pixel values as points at 72 ppi), so it is measured once: draw a hidden test text, compare where its ink lands
+// with what was asked, and pick the matching factor (1, 72/res or res/72). Never changes the document resolution:
+// that makes Photoshop ask the printer ("Waiting for printer connection").
+LD.boxFactors = function (set) {
+    var res = app.activeDocument.resolution;
+    if (res === 72) return { pos: 1, size: 1 };
+    $.global.LD_BOXF = $.global.LD_BOXF || {};
+    if ($.global.LD_BOXF[res]) return $.global.LD_BOXF[res];
+    var X = 300, Y = 200, W = 400, H = 300, words = [];
+    for (var i = 0; i < 120; i++) words.push("MW");
+    var layer = set.artLayers.add();
+    layer.kind = LayerKind.TEXT;
+    var t = layer.textItem;
+    t.kind = TextType.PARAGRAPHTEXT;
+    t.contents = words.join(" ");
+    t.size = new UnitValue(12 * 72 / res, "pt");
+    t.justification = Justification.LEFT;
+    t.position = [new UnitValue(X, "px"), new UnitValue(Y, "px")];
+    t.width = new UnitValue(W, "px");
+    t.height = new UnitValue(H, "px");
+    app.activeDocument.activeLayer = layer;
+    var id = LD.activeLayerId(), ink = LD.frameOf(id);
+    LD.deleteId(id);
+    function pick(ratio) { // nearest of the three possible scalings, compared on a log scale
+        var c = [1, res / 72, 72 / res], best = 1, bd = 1e9;
+        for (var k = 0; k < c.length; k++) {
+            var d = Math.abs(Math.log(ratio / c[k]));
+            if (d < bd) { bd = d; best = c[k]; }
+        }
+        return best;
+    }
+    var f = { pos: 1, size: 1 };
+    if (ink) { f.pos = 1 / pick(ink.x / X); f.size = 1 / pick(ink.w / W); }
+    $.global.LD_BOXF[res] = f;
+    return f;
+};
+
+// Paragraph text layer in box b (document pixels). Font sizes are given in points (px * 72 / resolution).
 LD.drawText = function (set, text, b, size, font, color, align, name) {
+    var res = app.activeDocument.resolution, pt = 72 / res, bf = LD.boxFactors(set);
     var layer = set.artLayers.add();
     layer.kind = LayerKind.TEXT;
     var t = layer.textItem;
     t.kind = TextType.PARAGRAPHTEXT;
     t.contents = String(text).replace(/\r\n|\n/g, "\r");
     try { t.font = font; } catch (e) {}
-    t.size = new UnitValue(size, "pt");
+    t.size = new UnitValue(size * pt, "pt");
     t.useAutoLeading = false;
-    t.leading = new UnitValue(Math.round(size * LD.cfg.lineHeight), "pt");
+    t.leading = new UnitValue(Math.round(size * LD.cfg.lineHeight) * pt, "pt");
     t.color = LD.solid(color);
     t.justification = align === "center" ? Justification.CENTER : Justification.LEFT;
-    t.position = [new UnitValue(b.x, "px"), new UnitValue(b.y, "px")];
-    t.width = new UnitValue(b.w, "px");
-    t.height = new UnitValue(b.h, "px");
+    t.position = [new UnitValue(b.x * bf.pos, "px"), new UnitValue(b.y * bf.pos, "px")];
+    t.width = new UnitValue(b.w * bf.size, "px");
+    t.height = new UnitValue(b.h * bf.size, "px");
     layer.name = name;
     app.activeDocument.activeLayer = layer;
     return LD.activeLayerId();
@@ -534,7 +573,7 @@ LD.drawArrow = function (m, link) {
 
 LD.msg = function (s) { if (typeof LD_QUIET === "undefined" || !LD_QUIET) alert(s); LD.lastMessage = s; };
 
-// Runs fn(model) as one undo step at 72 ppi (restored afterwards), then saves the model.
+// Runs fn(model) as one undo step, then saves the model.
 LD.run = function (title, fn, opts) {
     opts = opts || {};
     if (!app.documents.length) {
@@ -566,8 +605,7 @@ LD.run = function (title, fn, opts) {
 };
 
 LD.inner = function () {
-    var doc = app.activeDocument, res = doc.resolution, ctx = LD.ctx;
-    if (res !== 72) doc.resizeImage(undefined, undefined, 72, ResampleMethod.NONE);
+    var ctx = LD.ctx;
     try {
         LD.ensureSets(ctx.m);
         LD.reconcile(ctx.m);
@@ -578,8 +616,6 @@ LD.inner = function () {
         else if (ctx.sel.length) LD.selectIds(ctx.sel);
     } catch (e) {
         ctx.err = e + (e.line ? " (line " + e.line + ")" : "");
-    } finally {
-        if (res !== 72) doc.resizeImage(undefined, undefined, res, ResampleMethod.NONE);
     }
 };
 

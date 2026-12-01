@@ -16,3 +16,6 @@ Vision in `README.md`.
 - **Connections** are remembered by the panel from layer data, so they survive hand edits (moves, renames).
 - The existing `.jsx` scripts (DrawDiagram, ConnectLayers) stay as they are; their text syntax comes to the panel
   in M2.
+- **Resolution independent without touching the document:** paths and font sizes are scaled by 72 / resolution;
+  how Photoshop scales paragraph text boxes is measured once per resolution with a hidden test text. The document
+  resolution is never changed (that triggers printer queries on Windows).
