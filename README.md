@@ -9,6 +9,9 @@ needed; they run in any Photoshop from CS6 to the current version.
 `/Applications/Adobe Photoshop 2026/Presets/Scripts`) and restart. They then appear under *File → Scripts*, and you
 can give them a keyboard shortcut in *Edit → Keyboard Shortcuts → Application Menus → File → Scripts*.
 
+**Updating:** double-click **`Update.bat`**. It pulls the newest version from GitHub into this folder and, if
+the panel is installed, offers to update it too (close Photoshop first).
+
 ## Live Diagram panel (buttons for everything)
 
 A docked panel with one-click buttons for all live diagram actions. Optional: the scripts below do the same
