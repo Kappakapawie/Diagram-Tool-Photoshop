@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
 
 # 01: Minimal panel + Install.bat
@@ -16,3 +16,4 @@ the core loaded) and "Add rounded card" (runs the real action). Proves CEP works
 - [ ] "Add rounded card" adds a card and shows the result in the status line (no pop-up).
 
 ## Comments
+- 2026-12-01: Built (panel/, Install.bat). Browser check with a stub bridge: init, busy state and messages work. Waiting for the user's install in Photoshop.
