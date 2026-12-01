@@ -3,7 +3,7 @@
 Format: `- [source, YYYY-MM-DD] item`, newest at the top.
 
 - [user, 2026-12-01] Parked: spec 003 section frames (M4), for later
-- [user, 2026-12-01] Wanted now: each card as one container (smart object) so grabbing any part moves the whole card, ideally editable without opening a separate tab (M3)
+- [user, 2026-12-01] PROTOTYPE running (prototype/smart-card/): double-click a smart card -> edit window -> pushed into the smart object. Wanted now: each card as one container (smart object) so grabbing any part moves the whole card, ideally editable without opening a separate tab (M3)
 - [grill, 2026-12-01] Later: sections inside sections (nesting); card layout templates (reusable card designs)
 - [user, 2026-12-01] Printer pop-up: cause found (whole document descriptor read when getting the selection, 3.7 s); fixed by reading single properties (decision 0009) - confirmed fixed by the user.
 - [grill, 2026-12-01] Possible fix for the open display problem: panel-driven arrow following (user chose buttons only for M2)
