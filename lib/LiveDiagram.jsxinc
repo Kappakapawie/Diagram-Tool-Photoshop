@@ -315,17 +315,21 @@ LD.geo.maskSet = function (mask, i, on) {
     return s.substr(0, i) + (on ? "1" : "0") + s.substr(i + 1, 8 - i - 1);
 };
 
-// Picker click on point i for several cards. cards: [{mask, used: [bool x8]}]. Switches i on for all if any has it
-// off, else off for all except where it is used. Returns { masks: [...], kept: n }.
+// Picker click on point i for several cards. cards: [{mask, used: [bool x8], exists: [bool x8]}].
+// If any card lacks the point (switched off, or on but missing on the canvas) it is made on all of them; otherwise
+// it is removed from all, except where an arrow uses it (locked). Returns { masks: [...], kept: n, on: bool }.
 LD.geo.togglePoints = function (cards, i) {
-    var anyOff = false, k, out = [], kept = 0;
-    for (k = 0; k < cards.length; k++) if (String(cards[k].mask).charAt(i) !== "1") anyOff = true;
+    var anyMissing = false, k, out = [], kept = 0;
     for (k = 0; k < cards.length; k++) {
-        var on = anyOff || (cards[k].used && cards[k].used[i]);
-        if (!anyOff && on) kept++;
-        out.push(LD.geo.maskSet(cards[k].mask, i, on));
+        var on = String(cards[k].mask).charAt(i) === "1", has = cards[k].exists ? !!cards[k].exists[i] : on;
+        if (!on || !has) anyMissing = true;
     }
-    return { masks: out, kept: kept };
+    for (k = 0; k < cards.length; k++) {
+        var keep = anyMissing || (cards[k].used && cards[k].used[i]);
+        if (!anyMissing && keep) kept++;
+        out.push(LD.geo.maskSet(cards[k].mask, i, keep));
+    }
+    return { masks: out, kept: kept, on: anyMissing };
 };
 
 // Picker state per point: "on" / "off" / "mixed" over the given masks.
@@ -1397,18 +1401,23 @@ LD.togglePoint = function (i) {
             text = "New cards: " + LD.pointNames(m.points) + ".";
             return;
         }
-        var input = [];
+        var input = [], lockedAll = true;
         for (k = 0; k < sel.length; k++) {
-            var used = [];
-            for (var j = 0; j < 8; j++) used.push(LD.model.pointUsed(m, sel[k], j));
-            input.push({ mask: sel[k].mask || "00000000", used: used });
+            var used = [], exists = [];
+            for (var j = 0; j < 8; j++) {
+                used.push(LD.model.pointUsed(m, sel[k], j));
+                exists.push(!!(sel[k].pointIds && sel[k].pointIds[j] && LD.exists(sel[k].pointIds[j])));
+            }
+            if (!used[i]) lockedAll = false;
+            input.push({ mask: sel[k].mask || "00000000", used: used, exists: exists });
         }
+        if (lockedAll) { text = "This point is locked: an arrow uses it. Disconnect it first (delete the arrow's layer)."; return; }
         var r = LD.geo.togglePoints(input, i);
         LD.pointProblems = [];
         for (k = 0; k < sel.length; k++) { sel[k].mask = r.masks[k]; LD.syncPoints(m, sel[k]); }
         LD.touchDots(m); // make Photoshop redraw the points group (it can keep showing an old picture of it)
-        text = (r.masks[0].charAt(i) === "1" ? "Point on" : "Point off") + " for " + sel.length + " card" + (sel.length === 1 ? "" : "s") +
-               (r.kept ? " (kept on " + r.kept + " card" + (r.kept === 1 ? "" : "s") + ": arrows use it)" : "") + ". " +
+        text = (r.on ? "Point added" : "Point removed") + " for " + sel.length + " card" + (sel.length === 1 ? "" : "s") +
+               (r.kept ? " (locked on " + r.kept + " card" + (r.kept === 1 ? "" : "s") + ": an arrow uses it)" : "") + ". " +
                (sel.length === 1 ? "Card now has: " + LD.pointsDrawn(sel[0]) + "." : "") +
                (LD.pointProblems.length ? " PROBLEM drawing " + LD.pointProblems.join("; ") : "");
     }, { needDiagram: true });
@@ -1438,14 +1447,18 @@ LD.pointNames = function (mask) {
 LD.pointState = function () {
     var nd = $.global.LD_NEW || {}, m = app.documents.length && LD.hasDiagram() ? LD.load() : null, sel = [], i, k;
     if (m) { try { sel = LD.selectedCards(m, LD.selectedIds()); } catch (e) {} }
-    var masks = [], use = [0, 0, 0, 0, 0, 0, 0, 0];
+    var masks = [], use = [0, 0, 0, 0, 0, 0, 0, 0], ex = [0, 0, 0, 0, 0, 0, 0, 0];
     if (sel.length) {
         for (k = 0; k < sel.length; k++) {
             masks.push(sel[k].mask || "00000000");
-            for (i = 0; i < 8; i++) if (LD.model.pointUsed(m, sel[k], i)) use[i] = 1;
+            for (i = 0; i < 8; i++) {
+                if (LD.model.pointUsed(m, sel[k], i)) use[i] = 1;
+                if (sel[k].pointIds && sel[k].pointIds[i] && LD.exists(sel[k].pointIds[i])) ex[i]++;
+            }
         }
+        for (i = 0; i < 8; i++) ex[i] = ex[i] === 0 ? 0 : ex[i] === sel.length ? 2 : 1; // 0 none, 1 some, 2 all cards have it
     } else masks.push(m ? (m.points || LD.cfg.newPoints) : (nd.points || LD.cfg.newPoints));
-    return "sel=" + sel.length + ";pts=" + LD.geo.pickerState(masks).join(",") + ";use=" + use.join(",");
+    return "sel=" + sel.length + ";pts=" + LD.geo.pickerState(masks).join(",") + ";use=" + use.join(",") + ";ex=" + ex.join(",");
 };
 
 // Global text settings: every card's texts are rebuilt (words, frames, links, colours kept).

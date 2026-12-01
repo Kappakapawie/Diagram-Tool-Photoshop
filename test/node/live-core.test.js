@@ -243,6 +243,13 @@ test('picker: on for all if any is off, else off except where used', () => {
   assert.deepStrictEqual(G.pickerState(['00000010', '00001010']).slice(4, 7), ['mixed', 'off', 'on']);
 });
 
+test('picker: a wanted point that is missing on the canvas gets made, not removed', () => {
+  const r = G.togglePoints([{ mask: '00001000', used: [], exists: [0, 0, 0, 0, 0, 0, 0, 0] }], 4);
+  assert.strictEqual(r.on, true); assert.deepStrictEqual(r.masks, ['00001000']);
+  const r2 = G.togglePoints([{ mask: '00001000', used: [], exists: [0, 0, 0, 0, 1, 0, 0, 0] }], 4);
+  assert.strictEqual(r2.on, false); assert.deepStrictEqual(r2.masks, ['00000000']);
+});
+
 const PAIRS = [[6, 1], [4, 3], [2, 5], [0, 7], [6, 6], [1, 4]];
 for (const [ia, ib] of PAIRS) for (const where of [[500, 0], [0, 400], [500, 400], [-500, -400]]) {
   test(`route from point ${ia} to point ${ib} (target at ${where}): right angles, ends at the points`, () => {

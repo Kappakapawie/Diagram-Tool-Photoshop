@@ -63,3 +63,9 @@ The user wants arrows between specific sides, but no clutter, and hover can't be
 to 8 points, only switched-on ones exist (default bottom), chosen with a 3x3 picker for the selected cards or for
 new cards; points used by arrows can't be switched off. Links remember start and end points; drag detection only
 looks at the dragged (selected) point, so it stays fast. "Children go" is removed (Add child goes right).
+
+## 0013: Simpler panel; the picker shows what exists and what is locked
+The user removed the Build section and the Export button from the panel (their scripts stay) and wanted one
+"Toggle points" button. The picker now shows blue = wanted, grey = none, a dot = the point exists on the canvas,
+a lock = an arrow uses it (disconnect first). A blue square without a dot (wanted but missing) adds the point when
+clicked, so mismatches are visible and fixable from the panel.
