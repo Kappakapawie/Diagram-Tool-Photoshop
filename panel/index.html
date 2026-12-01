@@ -1,0 +1,61 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Live Diagram</title>
+<style>
+  :root { --bg: #323232; --fg: #e8e8e8; --muted: #a8a8a8; --btn: #454545; --btn-hover: #545454; --accent: #2d8ceb; --err: #e57373; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); font: 12px/1.4 "Segoe UI", Tahoma, sans-serif; }
+  body { padding: 10px; }
+  h1 { font-size: 12px; font-weight: 600; margin: 0 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  button { display: block; width: 100%; margin: 0 0 6px; padding: 7px 8px; border: 0; border-radius: 4px; background: var(--btn); color: var(--fg); font: inherit; cursor: pointer; text-align: left; }
+  button:hover { background: var(--btn-hover); }
+  button:disabled { opacity: .5; cursor: default; }
+  #status { margin-top: 8px; min-height: 2.8em; color: var(--muted); word-wrap: break-word; }
+  #status.err { color: var(--err); }
+  #status.busy::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px;
+    border: 2px solid var(--muted); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+  <h1>Live Diagram</h1>
+  <button id="check">Check</button>
+  <button id="add">Add rounded card</button>
+  <div id="status">Starting...</div>
+<script>
+(function () {
+  var cep = window.__adobe_cep__;
+  var status = document.getElementById("status");
+  var buttons = document.querySelectorAll("button");
+
+  function show(text, kind) { status.textContent = text; status.className = kind || ""; }
+  function busy(on) { for (var i = 0; i < buttons.length; i++) buttons[i].disabled = on; if (on) show("Working...", "busy"); }
+  function quote(s) { return JSON.stringify(String(s)); }
+
+  // Runs ExtendScript in Photoshop; result is "OK|..", "MSG|.." or "ERR|.."
+  function host(code, done) {
+    if (!cep) { done("ERR|not running inside Photoshop"); return; }
+    cep.evalScript(code, function (r) { done(r == null ? "ERR|no answer" : String(r)); });
+  }
+  function report(r) {
+    var bar = r.indexOf("|"), kind = r.slice(0, bar), text = r.slice(bar + 1);
+    if (r === "EvalScript error.") { kind = "ERR"; text = "Photoshop could not run the panel script."; }
+    show(text, kind === "ERR" ? "err" : "");
+  }
+  function run(code) { busy(true); host(code, function (r) { busy(false); report(r); }); }
+
+  function extensionPath() {
+    var p = decodeURI(cep.getSystemPath("extension"));
+    return p.replace(/^file:\/\/\/(?=[A-Za-z]:)/, "").replace(/^file:\/\//, "");
+  }
+
+  document.getElementById("check").onclick = function () { run("LDP.check()"); };
+  document.getElementById("add").onclick = function () { run('LDP.call("addCard", "round")'); };
+
+  if (cep) host("LDP.init(" + quote(extensionPath()) + ")", report);
+  else show("Open this panel inside Photoshop.", "err");
+})();
+</script>
+</body>
+</html>
