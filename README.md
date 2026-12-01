@@ -25,12 +25,12 @@ again after updating; it replaces the old version. **`Uninstall.bat`** removes i
 | Panel | What it does |
 |---|---|
 | **Add / change** row | Rounded card, box, diamond, circle, note (hover for tooltips). With cards selected, the button **changes** them into that shape (texts, arrows and colours are kept) |
-| **Build** row | Add child (connected card next to the selected one), connect selected cards, ⇄ flip arrows (selected arrows, or arrows between selected cards), fix arrows |
 | **Keep arrows attached** | Arrows re-attach on their own when you move or resize cards (same as the Setup / Remove Setup scripts) |
-| **Show points** | Show / hide the connection points in the document |
-| **Points** picker | 3×3 squares (middle unused): switch connection points on/off for the selected cards, or with nothing selected for new cards (default: bottom only). A white dot = in use by an arrow; it stays |
+| **Points** picker | 3×3 squares (middle unused), for the selected cards or, with nothing selected, for new cards (default: bottom only). Blue = a point is wanted there, grey = none, white dot = the point exists, lock = an arrow uses it (delete that arrow's layer to unlock). Click grey or a blue square without a dot to add a point, a blue square with a dot to remove it |
 | **Text (all cards)** | Headline font + size and text font + size for every card in the document (your installed fonts) |
-| **Export PNG** | Saves a PNG of the document without the connection points; the PSD stays as it is |
+| **Toggle points** | Shows / hides all connection points in the document (hide them before exporting) |
+
+Add child, Connect, Flip arrows, Fix arrows and Export PNG are available as scripts (see the table below).
 | **New card style** | Colour theme (Light, Dark, Warm, Blueprint, Mono) and size S / M / L for cards you add next; existing cards keep their look; the document remembers it, so the keyboard scripts use it too |
 | Status line | Spinner + "Working..." while Photoshop is busy (buttons are disabled), then the result |
 
