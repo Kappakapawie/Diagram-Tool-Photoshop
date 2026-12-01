@@ -422,16 +422,18 @@ DD.rgbDesc = function (h) {
     return d;
 };
 
+// Photoshop takes path coordinates in points (1/72 inch), not pixels: scale by 72 / resolution.
+// Its handle naming is the reverse of ours: leftDirection is the handle towards the NEXT point.
 DD.makePath = function (doc, subs, name) {
-    var infos = [];
+    var infos = [], f = 72 / doc.resolution;
     for (var s = 0; s < subs.length; s++) {
         var pts = [];
         for (var i = 0; i < subs[s].length; i++) {
             var p = subs[s][i], pi = new PathPointInfo();
             pi.kind = PointKind.CORNERPOINT;
-            pi.anchor = [p.x, p.y];
-            pi.leftDirection = p.l;
-            pi.rightDirection = p.r;
+            pi.anchor = [p.x * f, p.y * f];
+            pi.leftDirection = [p.r[0] * f, p.r[1] * f];
+            pi.rightDirection = [p.l[0] * f, p.l[1] * f];
             pts.push(pi);
         }
         var sp = new SubPathInfo();

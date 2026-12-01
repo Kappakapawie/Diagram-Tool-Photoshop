@@ -86,13 +86,13 @@ CL.rgb = function (h) {
 };
 
 CL.shapeLayer = function (doc, subs, name, color) {
-    var infos = [];
+    var infos = [], f = 72 / doc.resolution; // path coordinates are in points, not pixels
     for (var s = 0; s < subs.length; s++) {
         var pts = [];
         for (var i = 0; i < subs[s].length; i++) {
             var p = new PathPointInfo();
             p.kind = PointKind.CORNERPOINT;
-            p.anchor = p.leftDirection = p.rightDirection = [subs[s][i].x, subs[s][i].y];
+            p.anchor = p.leftDirection = p.rightDirection = [subs[s][i].x * f, subs[s][i].y * f];
             pts.push(p);
         }
         var sp = new SubPathInfo();
