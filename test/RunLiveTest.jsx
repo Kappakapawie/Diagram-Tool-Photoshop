@@ -178,6 +178,92 @@ var LD_QUIET = true;
             LD.setStyle("Light", "M");
         });
 
+        step(tag + "connector dots", function () {
+            m = model();
+            var allDots = true, i;
+            for (i = 0; i < m.cards.length; i++) {
+                var c = m.cards[i], df = LD.frameOf(c.dotId), dw = LD.geo.dotFrame(c.f, m.dir, c.scale);
+                if (!df || Math.abs(df.x - dw.x) > 1 || Math.abs(df.y - dw.y) > 1) allDots = false;
+            }
+            check(tag + "every card has a dot in place", allDots);
+            function dragDot(card, x, y) { // like dragging the dot with the Move tool, then the notifier
+                var d = LD.frameOf(card.dotId);
+                LD.layerById(card.dotId).translate(new UnitValue(x - (d.x + d.w / 2), "px"), new UnitValue(y - (d.y + d.h / 2), "px"));
+                LD.onEvent("move");
+            }
+            function centre(c) { return [c.f.x + c.f.w / 2, c.f.y + c.f.h / 2]; }
+            function hasLink(mm, a, b) { for (var k = 0; k < mm.links.length; k++) if (mm.links[k].from === a && mm.links[k].to === b) return mm.links[k]; return null; }
+            var dia = LD.model.card(m, ids.diamond), note = LD.model.card(m, ids.note), links0 = m.links.length, p = centre(note);
+            dragDot(dia, p[0], p[1]);
+            m = model(); dia = LD.model.card(m, ids.diamond);
+            check(tag + "drop dot on a card makes an arrow from it", hasLink(m, ids.diamond, ids.note) !== null && m.links.length === links0 + 1, m.links.length + " links");
+            var df2 = LD.frameOf(dia.dotId), dw2 = LD.geo.dotFrame(dia.f, m.dir, dia.scale);
+            check(tag + "dot jumps back", Math.abs(df2.x - dw2.x) <= 1 && Math.abs(df2.y - dw2.y) <= 1);
+            check(tag + "arrow of the drop is drawn", LD.exists(hasLink(m, ids.diamond, ids.note).arrow));
+            p = centre(LD.model.card(m, ids.note)); dragDot(dia, p[0], p[1]);
+            check(tag + "drop on a connected card adds nothing", model().links.length === links0 + 1);
+            var nCards = model().cards.length, spot = LD.geo.freeSpot(300, 900, 260, 150, LD.model.frames(model()));
+            dragDot(LD.model.card(model(), ids.note), spot.x + 130, spot.y + 75);
+            m = model();
+            var made = m.cards[m.cards.length - 1];
+            check(tag + "drop on empty space makes a new connected card", m.cards.length === nCards + 1 && hasLink(m, ids.note, made.id) !== null, m.cards.length + " cards");
+            check(tag + "new card is where the dot was dropped", Math.abs(made.f.x + made.f.w / 2 - (spot.x + 130)) <= 3 && Math.abs(made.f.y + made.f.h / 2 - (spot.y + 75)) <= 3);
+            LD.layerById(ids.diamond).translate(new UnitValue(40, "px"), new UnitValue(30, "px"));
+            LD.onEvent("move");
+            m = model(); dia = LD.model.card(m, ids.diamond);
+            var df3 = LD.frameOf(dia.dotId), dw3 = LD.geo.dotFrame(dia.f, m.dir, dia.scale);
+            check(tag + "dot follows a moved card (no new arrow)", Math.abs(df3.x - dw3.x) <= 1 && Math.abs(df3.y - dw3.y) <= 1 && m.links.length === links0 + 2);
+            LD.setDirection("D");
+            m = model(); dia = LD.model.card(m, ids.diamond);
+            var df4 = LD.frameOf(dia.dotId);
+            check(tag + "direction below puts dots on the bottom edge", Math.abs(df4.y + df4.h / 2 - (dia.f.y + dia.f.h)) <= 1);
+            LD.setDirection("R");
+            LD.setDots(false);
+            check(tag + "hide dots", model().dots === false && LD.layerById(model().dotsSet).visible === false);
+            LD.setDots(true);
+            check(tag + "show dots", model().dots === true && LD.layerById(model().dotsSet).visible === true);
+        });
+
+        step(tag + "flip arrows", function () {
+            m = model();
+            var l = null, k;
+            for (k = 0; k < m.links.length; k++) if (m.links[k].from === ids.diamond && m.links[k].to === ids.note) l = m.links[k];
+            LD.selectIds([l.arrow]);
+            check(tag + "flip a selected arrow", LD.flip() === true);
+            m = model(); var back = false;
+            for (k = 0; k < m.links.length; k++) if (m.links[k].from === ids.note && m.links[k].to === ids.diamond) back = true;
+            check(tag + "arrow now points the other way", back);
+            LD.selectIds([ids.diamond, ids.note]); LD.flip();
+            m = model(); var again = false;
+            for (k = 0; k < m.links.length; k++) if (m.links[k].from === ids.diamond && m.links[k].to === ids.note) again = true;
+            check(tag + "flip via both cards selected", again);
+            LD.selectIds([ids.diamond]);
+            check(tag + "flip with nothing to flip refuses", LD.flip() === false && /both ends/.test(LD.lastMessage), LD.lastMessage);
+        });
+
+        step(tag + "change shape", function () {
+            m = model();
+            var c = LD.model.card(m, ids.rect), head = LD.textOf(c.headId), cx = c.f.x + c.f.w / 2, links = m.links.length, cards = m.cards.length;
+            LD.selectIds([ids.rect]); LD.addCard("circle");
+            m = model(); c = LD.model.card(m, ids.rect);
+            check(tag + "selected card changed, no new card", c.shape === "circle" && m.cards.length === cards, c.shape + ", " + m.cards.length + " cards");
+            check(tag + "changed card keeps text, links and centre", LD.textOf(c.headId) === head && m.links.length === links && Math.abs(c.f.x + c.f.w / 2 - cx) <= 2);
+            check(tag + "changed card still linked parts", LD.layerById(c.shapeId).linkedLayers.length === 2);
+            LD.selectIds([ids.rect, ids.diamond]); LD.addCard("round");
+            m = model();
+            check(tag + "several cards change at once", LD.model.card(m, ids.rect).shape === "round" && LD.model.card(m, ids.diamond).shape === "round");
+            LD.selectIds([ids.rect]); LD.addCard("note");
+            m = model(); c = LD.model.card(m, ids.rect);
+            check(tag + "card -> note keeps the headline as first line", c.shape === "note" && c.headId === 0 && String(LD.textOf(c.bodyId)).indexOf(head) === 0, String(LD.textOf(c.bodyId)).substr(0, 30));
+            LD.selectIds([ids.rect]); LD.addCard("rect");
+            m = model(); c = LD.model.card(m, ids.rect);
+            check(tag + "note -> card takes the first line as headline", c.shape === "rect" && LD.textOf(c.headId) === head);
+            var before = model().cards.length;
+            LD.selectNone(); LD.addCard("round");
+            check(tag + "nothing selected adds a card", model().cards.length === before + 1);
+            check(tag + "a new card is not left selected", LD.selectedIds().length === 0 || LD.model.cardOfLayer(model(), LD.selectedIds()[0]) === null);
+        });
+
         step(tag + "handler ignores other documents", function () {
             var other = app.documents.add(400, 300, 72, "not-a-diagram", NewDocumentMode.RGB, DocumentFill.WHITE);
             var layers = other.layers.length;

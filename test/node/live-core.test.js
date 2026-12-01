@@ -135,9 +135,9 @@ test('reading order follows the dominant axis', () => {
 
 test('metadata round-trips', () => {
   const m = LD.model.empty(); m.dir = 'D'; m.root = 3; m.cardsSet = 4; m.arrowsSet = 5;
-  m.theme = 'Blueprint'; m.size = 'L';
-  m.cards.push({ id: 10, shape: 'diamond', shapeId: 11, headId: 12, bodyId: 13, f: { x: 1, y: 2, w: 300, h: 200 }, theme: 'Dark', scale: 1.25 });
-  m.cards.push({ id: 20, shape: 'note', shapeId: 21, headId: 0, bodyId: 23, f: { x: 5, y: 6, w: 7, h: 8 }, theme: 'Light', scale: 1 });
+  m.theme = 'Blueprint'; m.size = 'L'; m.dots = false; m.dotsSet = 6;
+  m.cards.push({ id: 10, shape: 'diamond', shapeId: 11, headId: 12, bodyId: 13, f: { x: 1, y: 2, w: 300, h: 200 }, theme: 'Dark', scale: 1.25, dotId: 14 });
+  m.cards.push({ id: 20, shape: 'note', shapeId: 21, headId: 0, bodyId: 23, f: { x: 5, y: 6, w: 7, h: 8 }, theme: 'Light', scale: 1, dotId: 0 });
   m.links.push({ from: 10, to: 20, arrow: 30, color: '#1f4e8c' });
   m.links.push({ from: 20, to: 10, arrow: 31 });
   assert.deepStrictEqual(LD.model.parse(LD.model.serialize(m)), m);
@@ -192,6 +192,52 @@ test('linked() sees connections in both directions; children() only outgoing', (
   m.links.push({ from: 1, to: 2, arrow: 9 });
   assert(LD.model.linked(m, 2, 1)); assert(!LD.model.linked(m, 1, 3));
   assert.strictEqual(LD.model.children(m, 1).length, 1); assert.strictEqual(LD.model.children(m, 2).length, 0);
+});
+
+for (const dir of ['R', 'D']) for (const k of [0.8, 1, 1.25]) {
+  test(`dot sits centred on the ${dir === 'R' ? 'right' : 'bottom'} edge (scale ${k})`, () => {
+    const f = { x: 100, y: 50, w: 260, h: 150 }, d = G.dotFrame(f, dir, k), cx = d.x + d.w / 2, cy = d.y + d.h / 2;
+    if (dir === 'R') { assert.strictEqual(cx, 360); assert.strictEqual(cy, 125); } else { assert.strictEqual(cx, 230); assert.strictEqual(cy, 200); }
+    assert.strictEqual(d.w, 2 * Math.max(5, Math.round(LD.cfg.dotRadius * k)));
+  });
+}
+
+for (const shape of SHAPES) {
+  test(`drop target: inside / outside a ${shape}, never the dot's own card`, () => {
+    const t = { id: 2, shape, f: Object.assign({ x: 400, y: 100 }, G.sizeFor(shape)) }, src = { id: 1, shape: 'round', f: { x: 0, y: 100, w: 260, h: 150 } };
+    const cx = t.f.x + t.f.w / 2, cy = t.f.y + t.f.h / 2;
+    assert.strictEqual(G.dropTarget([src, t], 1, cx, cy), t, 'centre');
+    assert.strictEqual(G.dropTarget([src, t], 1, t.f.x + t.f.w + 3, cy), null, 'just outside');
+    assert.strictEqual(G.dropTarget([src, t], 1, 130, 175), null, 'own card');
+    if (shape === 'diamond' || shape === 'circle') assert.strictEqual(G.dropTarget([src, t], 1, t.f.x + 4, t.f.y + 4), null, 'corner of the bounding box is outside');
+  });
+}
+
+test('flip rule on 5 selected elements (A->B->C, D->E)', () => {
+  const m = LD.model.empty();
+  'ABCDE'.split('').forEach((n, i) => m.cards.push({ id: 10 * (i + 1), shape: 'rect', shapeId: 10 * (i + 1) + 1, headId: 10 * (i + 1) + 2, bodyId: 10 * (i + 1) + 3, dotId: 10 * (i + 1) + 4, f: { x: 0, y: 0, w: 1, h: 1 } }));
+  m.links.push({ from: 10, to: 20, arrow: 100 }, { from: 20, to: 30, arrow: 101 }, { from: 40, to: 50, arrow: 102 });
+  const arrows = sel => LD.model.flipTargets(m, sel).map(l => l.arrow).sort();
+  assert.deepStrictEqual(arrows([10, 20, 30, 40, 50]), [100, 101, 102], 'all 5 cards');
+  assert.deepStrictEqual(arrows([10, 20, 40]), [100], 'A, B, D');
+  assert.deepStrictEqual(arrows([10, 30]), [], 'A, C not connected');
+  assert.deepStrictEqual(arrows([101, 40, 50]), [101, 102], 'arrow B->C + D + E');
+  assert.deepStrictEqual(arrows([12, 23]), [100], 'cards selected through their text layers');
+  assert.deepStrictEqual(arrows([14, 24]), [100], 'cards selected through their dots');
+});
+
+test('change shape keeps the centre and scales with a resized card', () => {
+  const f = { x: 100, y: 100, w: 520, h: 300 }; // a rounded card resized 2x
+  const n = G.changeFrame(f, 'round', 'diamond', 1), d = G.sizeFor('diamond', 1);
+  assert.strictEqual(n.w, d.w * 2); assert.strictEqual(n.h, d.h * 2);
+  assert(Math.abs(n.x + n.w / 2 - 360) <= 0.5 && Math.abs(n.y + n.h / 2 - 250) <= 0.5);
+});
+
+test('card <-> note keeps every bit of text', () => {
+  assert.deepStrictEqual(G.convertText('round', 'note', 'Boss', 'Has two phases'), { head: null, body: 'Boss\nHas two phases' });
+  assert.deepStrictEqual(G.convertText('note', 'rect', null, 'Boss\nHas two phases\nand a pet'), { head: 'Boss', body: 'Has two phases\nand a pet' });
+  assert.deepStrictEqual(G.convertText('rect', 'circle', 'A', 'B'), { head: 'A', body: 'B' });
+  assert.strictEqual(G.convertText('note', 'rect', null, 'Only line').head, 'Only line');
 });
 
 // optional SVG preview: a tree in both directions, built only with the geometry functions

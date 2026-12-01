@@ -50,3 +50,10 @@ The user wants a card to move as one piece. Prototype (commit 29e45f5, prototype
 edited by double-click worked (caught in ~0.2 s, edit ~0.85 s) but the tab flashed on every double-click and save,
 which Photoshop can't hide. Photoshop's native layer linking moves all parts together with no script, no flash,
 and keeps text editable on the canvas, so each card's shape, headline and text are linked.
+
+## 0011: Connect by dragging a connector dot
+The user wants to make arrows by click-and-drag and decide the direction by dragging. Scripts can't follow a mouse
+drag, but they see a moved layer: each card gets an unlinked dot layer; a dot moved away from its card while the
+card stayed is a drop (arrow to the card under it, or a new connected card), then the dot is put back. Flip fixes
+directions; shape buttons change selected cards ("Add / change"), and a new card is left unselected so repeated
+clicks keep adding.

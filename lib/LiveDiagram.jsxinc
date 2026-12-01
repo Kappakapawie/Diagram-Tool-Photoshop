@@ -28,7 +28,8 @@ LD.cfg = {
     noteFill: "#fff4b8",
     text: "#1b2733", bodyText: "#3d4b59",
     line: "#2b3a4a", lineWidth: 3, arrowGap: 6,
-    minLeg: 24,                       // px, shortest straight piece of an elbow arrow (room for the head)
+    minLeg: 24,
+    dotRadius: 7,                     // px, connector dot (drag it onto a card to connect)                       // px, shortest straight piece of an elbow arrow (room for the head)
     direction: "R"                    // default for new diagrams: R = children to the right, D = below
 };
 
@@ -267,6 +268,49 @@ LD.geo.roundBox = function (b) {
     return { x: Math.round(b.x), y: Math.round(b.y), w: Math.max(10, Math.round(b.w)), h: Math.max(10, Math.round(b.h)) };
 };
 
+// Connector dot of a card: on the right edge (dir R) or bottom edge (dir D). Returns its frame.
+LD.geo.dotFrame = function (f, dir, scale) {
+    var r = Math.max(5, Math.round(LD.cfg.dotRadius * (scale || 1)));
+    var cx = dir === "D" ? f.x + f.w / 2 : f.x + f.w, cy = dir === "D" ? f.y + f.h : f.y + f.h / 2;
+    return { x: Math.round(cx - r), y: Math.round(cy - r), w: 2 * r, h: 2 * r };
+};
+
+// Is point (x, y) inside a card's outline?
+LD.geo.inside = function (f, shape, x, y) {
+    var hw = f.w / 2, hh = f.h / 2, dx = x - (f.x + hw), dy = y - (f.y + hh);
+    if (shape === "diamond") return Math.abs(dx) / hw + Math.abs(dy) / hh <= 1;
+    if (shape === "circle") return (dx * dx) / (hw * hw) + (dy * dy) / (hh * hh) <= 1;
+    return Math.abs(dx) <= hw && Math.abs(dy) <= hh;
+};
+
+// The card a dot was dropped on (topmost first), never the dot's own card. cards: [{id, shape, f}].
+LD.geo.dropTarget = function (cards, sourceId, x, y) {
+    for (var i = cards.length - 1; i >= 0; i--)
+        if (cards[i].id !== sourceId && LD.geo.inside(cards[i].f, cards[i].shape, x, y)) return cards[i];
+    return null;
+};
+
+// New frame when a card changes shape: the new shape's default size times how much the card was resized,
+// centred where the card was.
+LD.geo.changeFrame = function (f, oldShape, newShape, scale) {
+    var o = LD.geo.sizeFor(oldShape, scale), n = LD.geo.sizeFor(newShape, scale);
+    var w = Math.round(n.w * f.w / o.w), h = Math.round(n.h * f.h / o.h);
+    return { x: Math.round(f.x + f.w / 2 - w / 2), y: Math.round(f.y + f.h / 2 - h / 2), w: w, h: h };
+};
+
+// Texts when a card changes shape: a note has no headline, so card -> note puts the headline on the first line and
+// note -> card takes the first line as headline.
+LD.geo.convertText = function (oldShape, newShape, head, body) {
+    var toNote = newShape === "note", fromNote = oldShape === "note";
+    if (toNote && !fromNote) return { head: null, body: (head ? head + "\n" : "") + (body || "") };
+    if (fromNote && !toNote) {
+        var lines = String(body || "").split(/\r\n|\r|\n/);
+        var first = lines.shift();
+        return { head: first || LD.cfg.headline, body: lines.length ? lines.join("\n") : LD.cfg.body };
+    }
+    return { head: head, body: body };
+};
+
 // Reading order for Connect: along the axis where the cards are spread out most.
 LD.geo.readingOrder = function (frames) {
     var minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, i, idx = [];
@@ -290,14 +334,15 @@ LD.geo.readingOrder = function (frames) {
 LD.model = {};
 LD.model.MAGIC = "LIVEDIAGRAM v1";
 
-LD.model.empty = function () { return { dir: LD.cfg.direction, theme: "Light", size: "M", root: 0, cardsSet: 0, arrowsSet: 0, cards: [], links: [] }; };
+LD.model.empty = function () { return { dir: LD.cfg.direction, theme: "Light", size: "M", dots: true, root: 0, cardsSet: 0, arrowsSet: 0, dotsSet: 0, cards: [], links: [] }; };
 
 LD.model.serialize = function (m) {
     var s = [LD.model.MAGIC, "dir " + m.dir, "style " + (m.theme || "Light") + " " + (m.size || "M"),
-             "sets " + m.root + " " + m.cardsSet + " " + m.arrowsSet], i;
+             "dots " + (m.dots === false ? 0 : 1),
+             "sets " + m.root + " " + m.cardsSet + " " + m.arrowsSet + " " + (m.dotsSet || 0)], i;
     for (i = 0; i < m.cards.length; i++) {
         var c = m.cards[i];
-        s.push(["card", c.id, c.shape, c.shapeId, c.headId, c.bodyId, c.f.x, c.f.y, c.f.w, c.f.h, c.theme || "Light", c.scale || 1].join(" "));
+        s.push(["card", c.id, c.shape, c.shapeId, c.headId, c.bodyId, c.f.x, c.f.y, c.f.w, c.f.h, c.theme || "Light", c.scale || 1, c.dotId || 0].join(" "));
     }
     for (i = 0; i < m.links.length; i++) {
         var l = m.links[i];
@@ -315,10 +360,11 @@ LD.model.parse = function (text) {
         p = lines[i].split(" ");
         if (p[0] === "dir") m.dir = p[1] === "D" ? "D" : "R";
         else if (p[0] === "style") { m.theme = LD.themes[p[1]] ? p[1] : "Light"; m.size = LD.sizes[p[2]] ? p[2] : "M"; }
-        else if (p[0] === "sets") { m.root = n(p[1]); m.cardsSet = n(p[2]); m.arrowsSet = n(p[3]); }
+        else if (p[0] === "sets") { m.root = n(p[1]); m.cardsSet = n(p[2]); m.arrowsSet = n(p[3]); m.dotsSet = n(p[4]); }
+        else if (p[0] === "dots") m.dots = p[1] !== "0";
         else if (p[0] === "card" && p.length >= 10)
             m.cards.push({ id: n(p[1]), shape: p[2], shapeId: n(p[3]), headId: n(p[4]), bodyId: n(p[5]), f: { x: n(p[6]), y: n(p[7]), w: n(p[8]), h: n(p[9]) },
-                           theme: LD.themes[p[10]] ? p[10] : "Light", scale: p[11] ? (n(p[11]) || 1) : 1 });
+                           theme: LD.themes[p[10]] ? p[10] : "Light", scale: p[11] ? (n(p[11]) || 1) : 1, dotId: n(p[12]) });
         else if (p[0] === "link" && p.length >= 4) {
             var link = { from: n(p[1]), to: n(p[2]), arrow: n(p[3]) };
             if (p[4] && /^#[0-9a-fA-F]{6}$/.test(p[4])) link.color = p[4];
@@ -337,7 +383,7 @@ LD.model.card = function (m, id) {
 LD.model.cardOfLayer = function (m, layerId) {
     for (var i = 0; i < m.cards.length; i++) {
         var c = m.cards[i];
-        if (c.id === layerId || c.shapeId === layerId || c.headId === layerId || c.bodyId === layerId) return c;
+        if (c.id === layerId || c.shapeId === layerId || c.headId === layerId || c.bodyId === layerId || (c.dotId && c.dotId === layerId)) return c;
     }
     return null;
 };
@@ -356,6 +402,21 @@ LD.model.children = function (m, id) {
         if (m.links[i].from !== id) continue;
         var c = LD.model.card(m, m.links[i].to);
         if (c) out.push(c);
+    }
+    return out;
+};
+
+// Links Flip acts on: selected arrows, plus links whose two cards are both selected (any of their layers).
+LD.model.flipTargets = function (m, selIds) {
+    var selCard = {}, selLayer = {}, out = [], i;
+    for (i = 0; i < selIds.length; i++) {
+        selLayer[selIds[i]] = true;
+        var c = LD.model.cardOfLayer(m, selIds[i]);
+        if (c) selCard[c.id] = true;
+    }
+    for (i = 0; i < m.links.length; i++) {
+        var l = m.links[i];
+        if ((l.arrow && selLayer[l.arrow]) || (selCard[l.from] && selCard[l.to])) out.push(l);
     }
     return out;
 };
@@ -434,6 +495,15 @@ LD.selectIds = function (ids) {
         if (!LD.exists(ids[i])) continue;
         try { LD.selectId(ids[i], !first); first = false; } catch (e) {}
     }
+};
+
+LD.selectNone = function () {
+    try {
+        var desc = new ActionDescriptor(), ref = new ActionReference();
+        ref.putEnumerated(LD.C("Lyr "), LD.C("Ordn"), LD.C("Trgt"));
+        desc.putReference(LD.C("null"), ref);
+        executeAction(LD.S("selectNoLayers"), desc, DialogModes.NO);
+    } catch (e) {}
 };
 
 LD.layerById = function (id) { LD.selectId(id, false); return app.activeDocument.activeLayer; };
@@ -651,12 +721,22 @@ LD.ensureSets = function (m) {
         try { c.move(rootSet, ElementPlacement.PLACEATBEGINNING); } catch (e2) {}
         doc.activeLayer = c; m.cardsSet = LD.activeLayerId();
     }
+    if (!LD.exists(m.dotsSet)) { // connector dots above everything
+        rootSet = LD.layerById(m.root);
+        var d = rootSet.layerSets.add(); d.name = "Dots (drag one onto a card to connect)";
+        try { d.move(rootSet, ElementPlacement.PLACEATBEGINNING); } catch (e3) {}
+        doc.activeLayer = d; m.dotsSet = LD.activeLayerId();
+        d.visible = m.dots !== false;
+    }
 };
 
 // Drop cards whose group or shape is gone, and links whose card or arrow is gone (deleting leftover arrows).
 LD.reconcile = function (m) {
     var keep = [], i;
-    for (i = 0; i < m.cards.length; i++) if (LD.exists(m.cards[i].id) && LD.exists(m.cards[i].shapeId)) keep.push(m.cards[i]);
+    for (i = 0; i < m.cards.length; i++) {
+        if (LD.exists(m.cards[i].id) && LD.exists(m.cards[i].shapeId)) keep.push(m.cards[i]);
+        else LD.deleteId(m.cards[i].dotId);
+    }
     m.cards = keep;
     var links = [];
     for (i = 0; i < m.links.length; i++) {
@@ -706,6 +786,35 @@ LD.linkCard = function (c) {
         for (var i = 0; i < ids.length; i++) if (ids[i] && LD.exists(ids[i])) shape.link(LD.layerById(ids[i]));
         return true;
     } catch (e) { if (LD.log) LD.log("link failed: " + e); return false; }
+};
+
+// Connector dot: a small circle in the Dots group, not linked to the card (dragging it must not move the card).
+LD.drawDot = function (m, c) {
+    LD.deleteId(c.dotId);
+    var f = LD.geo.dotFrame(c.f, m.dir, c.scale), look = LD.look(c.theme, c.scale);
+    c.dotId = LD.drawShape(LD.layerById(m.dotsSet), [LD.geo.shapePoints(f, "circle")], "dot", look.stroke, "#ffffff", 2);
+};
+
+// Put a card's dot back in its place (or make it). Returns true if it had to move.
+LD.placeDot = function (m, c) {
+    var cur = c.dotId ? LD.frameOf(c.dotId) : null;
+    if (!cur) { LD.drawDot(m, c); return true; }
+    var want = LD.geo.dotFrame(c.f, m.dir, c.scale);
+    var dx = (want.x + want.w / 2) - (cur.x + cur.w / 2), dy = (want.y + want.h / 2) - (cur.y + cur.h / 2);
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return false;
+    try { LD.layerById(c.dotId).translate(new UnitValue(dx, "px"), new UnitValue(dy, "px")); }
+    catch (e) { LD.drawDot(m, c); }
+    return true;
+};
+
+// Has the dot been dragged away from its card? Returns the drop point or null. Call before the card's frame
+// is updated (a dot left behind by a moved card is not a drag).
+LD.dotDrop = function (m, c) {
+    var cur = c.dotId ? LD.frameOf(c.dotId) : null;
+    if (!cur) return null;
+    var want = LD.geo.dotFrame(c.f, m.dir, c.scale);
+    var x = cur.x + cur.w / 2, y = cur.y + cur.h / 2, dx = x - (want.x + want.w / 2), dy = y - (want.y + want.h / 2);
+    return Math.sqrt(dx * dx + dy * dy) > want.w ? { x: x, y: y } : null;
 };
 
 LD.drawArrow = function (m, link) {
@@ -807,7 +916,8 @@ LD.inner = function () {
         ctx.ok = r !== false;
         LD.mark("action.rest");
         LD.save(ctx.m); LD.mark("save");
-        if (ctx.select && ctx.select.length) LD.selectIds(ctx.select);
+        if (ctx.deselect) LD.selectNone();
+        else if (ctx.select && ctx.select.length) LD.selectIds(ctx.select);
         else if (ctx.sel.length) LD.selectIds(ctx.sel);
         LD.mark("select");
     } catch (e) {
@@ -822,13 +932,23 @@ LD.docCenter = function () {
 
 LD.addCard = function (shape) {
     return LD.run("Add Card", function (m, ctx) {
+        var selected = LD.selectedCards(m, ctx.sel);
+        if (selected.length) { // Add / change: with cards selected the shape buttons change them
+            for (var k = 0; k < selected.length; k++) LD.changeShape(m, selected[k], shape);
+            LD.msg("Changed " + selected.length + " card" + (selected.length === 1 ? "" : "s") + ".");
+            ctx.select = [];
+            for (k = 0; k < selected.length; k++) ctx.select.push(selected[k].id);
+            return;
+        }
         var s = LD.geo.sizeFor(shape, LD.sizes[m.size]), c = LD.docCenter();
         var f = LD.geo.freeSpot(c.x, c.y, s.w, s.h, LD.model.frames(m));
         var head = shape === "note" ? null : LD.cfg.headline;
         var body = shape === "note" ? LD.cfg.noteText : LD.cfg.body;
         var card = LD.buildCard(m, shape, f, head, body);
         m.cards.push(card);
-        ctx.select = [card.id];
+        LD.drawDot(m, card);
+        ctx.deselect = true; // so the next shape click adds another card instead of changing this one
+        LD.msg("Card added.");
     }, { newDoc: true });
 };
 
@@ -852,6 +972,7 @@ LD.addChild = function () {
         var f = LD.geo.childSpot(parent.f, s.w, s.h, m.dir, sf, LD.model.frames(m));
         var card = LD.buildCard(m, shape, f, shape === "note" ? null : LD.cfg.headline, shape === "note" ? LD.cfg.noteText : LD.cfg.body);
         m.cards.push(card);
+        LD.drawDot(m, card);
         var link = { from: parent.id, to: card.id, arrow: 0 };
         m.links.push(link);
         LD.drawArrow(m, link);
@@ -878,7 +999,7 @@ LD.connect = function () {
 
 LD.toggleDirection = function () {
     var dir = null;
-    var ok = LD.run("Toggle Direction", function (m) { m.dir = m.dir === "D" ? "R" : "D"; dir = m.dir; }, { needDiagram: true });
+    var ok = LD.run("Toggle Direction", function (m) { m.dir = m.dir === "D" ? "R" : "D"; dir = m.dir; for (var i = 0; i < m.cards.length; i++) LD.placeDot(m, m.cards[i]); }, { needDiagram: true });
     if (ok) LD.msg("New children now go " + (dir === "D" ? "BELOW (flowchart)" : "to the RIGHT (mind map / tree)") + ".");
     return ok;
 };
@@ -889,19 +1010,23 @@ LD.changedCards = [];
 LD.sync = function (m, all) {
     var changed = {}, n = 0, i;
     LD.changedCards = [];
+    var drops = [];
     for (i = 0; i < m.cards.length; i++) {
         var c = m.cards[i], f = LD.frameOf(c.shapeId);
         if (!f) continue;
         var resized = Math.abs(f.w - c.f.w) > 1 || Math.abs(f.h - c.f.h) > 1;
         var moved = Math.abs(f.x - c.f.x) > 0 || Math.abs(f.y - c.f.y) > 0;
+        if (!resized && !moved) { var d = LD.dotDrop(m, c); if (d) drops.push({ card: c, x: d.x, y: d.y }); }
         if (resized) LD.refitCard(m, c, f);
         else c.f = f;
         if (resized || moved) { changed[c.id] = true; n++; LD.changedCards.push(c); }
+        if (LD.placeDot(m, c) && !resized && !moved) n++;
     }
     for (i = 0; i < m.links.length; i++) {
         var l = m.links[i];
         if (all || changed[l.from] || changed[l.to]) LD.drawArrow(m, l);
     }
+    for (i = 0; i < drops.length; i++) { LD.dropDot(m, drops[i]); n++; }
     if (all) { // keep the Layers panel readable: card groups are named after their headline
         for (i = 0; i < m.cards.length; i++) {
             LD.linkCard(m.cards[i]); // cards made before linking existed get linked too
@@ -911,6 +1036,58 @@ LD.sync = function (m, all) {
     }
     return n;
 };
+
+// A dot was dropped: arrow to the card under it, or a new connected card at the drop point.
+LD.dropDot = function (m, d) {
+    var src = d.card, target = LD.geo.dropTarget(m.cards, src.id, d.x, d.y);
+    if (target) {
+        if (LD.model.linked(m, src.id, target.id)) { LD.msg("These cards are already connected."); return; }
+        var link = { from: src.id, to: target.id, arrow: 0 };
+        m.links.push(link); LD.drawArrow(m, link);
+        LD.msg("Connected.");
+        return;
+    }
+    if (LD.geo.inside(src.f, src.shape, d.x, d.y)) return; // dropped back on its own card
+    var sz = LD.geo.sizeFor(src.shape, LD.sizes[m.size]);
+    var f = { x: Math.round(d.x - sz.w / 2), y: Math.round(d.y - sz.h / 2), w: sz.w, h: sz.h };
+    var note = src.shape === "note";
+    var card = LD.buildCard(m, src.shape, f, note ? null : LD.cfg.headline, note ? LD.cfg.noteText : LD.cfg.body);
+    m.cards.push(card); LD.drawDot(m, card);
+    var l2 = { from: src.id, to: card.id, arrow: 0 };
+    m.links.push(l2); LD.drawArrow(m, l2);
+    LD.msg("New connected card.");
+};
+
+// Rebuild a card in another shape, keeping texts, links, style and centre.
+LD.changeShape = function (m, c, shape) {
+    var head = c.headId ? LD.textOf(c.headId) : null, body = LD.textOf(c.bodyId);
+    var t = LD.geo.convertText(c.shape, shape, head, body === null ? "" : body);
+    var f = LD.geo.changeFrame(c.f, c.shape, shape, c.scale);
+    LD.deleteId(c.headId); LD.deleteId(c.bodyId); LD.deleteId(c.shapeId);
+    var fresh = LD.buildCard(m, shape, f, t.head, t.body, c.id, LD.look(c.theme, c.scale));
+    c.shape = shape; c.f = fresh.f; c.shapeId = fresh.shapeId; c.headId = fresh.headId; c.bodyId = fresh.bodyId;
+    LD.placeDot(m, c);
+    for (var i = 0; i < m.links.length; i++) if (m.links[i].from === c.id || m.links[i].to === c.id) LD.drawArrow(m, m.links[i]);
+};
+
+LD.flip = function () {
+    return LD.run("Flip Arrows", function (m, ctx) {
+        var t = LD.model.flipTargets(m, ctx.sel);
+        if (!t.length) { LD.msg("Select arrows, or the cards at both ends of an arrow, then Flip."); return false; }
+        for (var i = 0; i < t.length; i++) { var a = t[i].from; t[i].from = t[i].to; t[i].to = a; LD.drawArrow(m, t[i]); }
+        LD.msg("Flipped " + t.length + " arrow" + (t.length === 1 ? "" : "s") + ".");
+        ctx.select = [];
+        for (i = 0; i < t.length; i++) if (t[i].arrow) ctx.select.push(t[i].arrow);
+    }, { needDiagram: true });
+};
+
+LD.setDots = function (on) {
+    if (!app.documents.length || !LD.hasDiagram()) { LD.msg("Dots appear once the document has cards."); return false; }
+    var ok = LD.run("Show Dots", function (m) { m.dots = !!on; LD.layerById(m.dotsSet).visible = m.dots; }, { needDiagram: true });
+    if (ok) LD.msg(on ? "Dots shown: drag one onto a card to connect." : "Dots hidden.");
+    return ok;
+};
+LD.toggleDots = function () { var m = LD.hasDiagram() ? LD.load() : null; return LD.setDots(!(m && m.dots !== false)); };
 
 // A card was resized (its text got stretched): redraw the shape at the new frame and re-flow the texts at default sizes.
 LD.refitCard = function (m, c, f) {
@@ -926,7 +1103,7 @@ LD.refitCard = function (m, c, f) {
 LD.setDirection = function (dir) {
     dir = dir === "D" ? "D" : "R";
     if (!app.documents.length || !LD.hasDiagram()) { $.global.LD_NEW = $.global.LD_NEW || {}; $.global.LD_NEW.dir = dir; LD.msg("Children will go " + (dir === "D" ? "below." : "to the right.")); return true; }
-    var ok = LD.run("Diagram Direction", function (m) { m.dir = dir; }, { needDiagram: true });
+    var ok = LD.run("Diagram Direction", function (m) { m.dir = dir; for (var i = 0; i < m.cards.length; i++) LD.placeDot(m, m.cards[i]); }, { needDiagram: true });
     if (ok) LD.msg("Children now go " + (dir === "D" ? "below." : "to the right."));
     return ok;
 };
@@ -950,7 +1127,8 @@ LD.state = function () {
     var nd = $.global.LD_NEW || {}, m = null, doc = app.documents.length > 0;
     if (doc && LD.hasDiagram()) m = LD.load();
     var dir = m ? m.dir : (nd.dir || LD.cfg.direction), theme = m ? m.theme : (nd.theme || "Light"), size = m ? m.size : (nd.size || "M");
-    return ["doc=" + (doc ? 1 : 0), "diagram=" + (m ? 1 : 0), "dir=" + dir, "theme=" + theme, "size=" + size, "follow=" + (LD.followOn() ? 1 : 0)].join(";");
+    return ["doc=" + (doc ? 1 : 0), "diagram=" + (m ? 1 : 0), "dir=" + dir, "theme=" + theme, "size=" + size, "follow=" + (LD.followOn() ? 1 : 0),
+            "dots=" + (m ? (m.dots === false ? 0 : 1) : 1)].join(";");
 };
 
 LD.fixArrows = function () {
@@ -1001,6 +1179,10 @@ LD.onEvent = function (eventName) {
             if (!f || f.x !== m.cards[i].f.x || f.y !== m.cards[i].f.y || Math.abs(f.w - m.cards[i].f.w) > 1 || Math.abs(f.h - m.cards[i].f.h) > 1) dirty = true;
         }
         for (i = 0; i < m.links.length && !dirty; i++) if (!LD.exists(m.links[i].arrow)) dirty = true;
+        for (i = 0; i < m.cards.length && !dirty; i++) {
+            var dc = m.cards[i], df = dc.dotId ? LD.frameOf(dc.dotId) : null, dw = LD.geo.dotFrame(dc.f, m.dir, dc.scale);
+            if (!df || Math.abs(df.x - dw.x) > 1 || Math.abs(df.y - dw.y) > 1) dirty = true; // a dot was dragged (or is missing)
+        }
         if (!dirty) { LD.log("v5 " + ev + " no change"); return; }
         var q = typeof LD_QUIET !== "undefined" ? LD_QUIET : undefined;
         LD_QUIET = true;
