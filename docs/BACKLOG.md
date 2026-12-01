@@ -2,5 +2,6 @@
 
 Format: `- [source, YYYY-MM-DD] item`, newest at the top.
 
-- [user, 2026-12-01] Live, continuously updated diagram drawing in Photoshop (draw shapes and text easily, minimal input)
+- [grill, 2026-12-01] M2: Tidy button (auto-arrange flowchart/tree) and DrawDiagram text import into the panel
+- [user, 2026-12-01] Live, continuously updated diagram drawing in Photoshop: now milestone M1
 - [test run, 2026-12-01] ConnectLayers.jsx not yet tested in Photoshop
