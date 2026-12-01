@@ -17,12 +17,21 @@ CL.defaults = { kind: "->", width: 3, color: "#2b3a4a", gap: 6, reverse: false }
 
 // ---------------------------------------------------------------- selected layers + bounds
 
-CL.selectedIndexes = function () {
-    var out = [], ref = new ActionReference();
+// Reads single document properties only: the whole document descriptor includes the print settings and makes
+// Photoshop contact the printer ("Waiting for printer connection").
+CL.docProp = function (key) {
+    var ref = new ActionReference();
+    ref.putProperty(CL.C("Prpr"), CL.S(key));
     ref.putEnumerated(CL.C("Dcmn"), CL.C("Ordn"), CL.C("Trgt"));
-    var d = executeActionGet(ref), hasBg = true;
-    try { app.activeDocument.backgroundLayer; } catch (e) { hasBg = false; }
-    if (d.hasKey(CL.S("targetLayers"))) {
+    var d = executeActionGet(ref);
+    return d.hasKey(CL.S(key)) ? d : null;
+};
+
+CL.selectedIndexes = function () {
+    var out = [], d = null, hasBg = false;
+    try { var bg = CL.docProp("hasBackgroundLayer"); hasBg = bg ? bg.getBoolean(CL.S("hasBackgroundLayer")) : false; } catch (e0) {}
+    try { d = CL.docProp("targetLayers"); } catch (e) {}
+    if (d) {
         var list = d.getList(CL.S("targetLayers"));
         for (var i = 0; i < list.count; i++) out.push(list.getReference(i).getIndex() + (hasBg ? 0 : 1));
     } else {

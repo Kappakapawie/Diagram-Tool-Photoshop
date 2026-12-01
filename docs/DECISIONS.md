@@ -38,3 +38,9 @@ edge-to-edge lines of spec 001.
 The printer pop-up came back once actions ran inside app.doProgress. The user wants no Windows settings changes, so
 the progress bar is dropped (the panel shows its own busy state) and the panel's Check button times every suspect
 step to find the cause if it remains.
+
+## 0009: Read single document properties only
+The user's timing log showed the printer wait (3.7 s) in reading the selected layers: the script fetched the whole
+document descriptor, which includes print settings and makes Photoshop contact the printer. Scripts now ask only
+for the property they need (targetLayersIDs, hasBackgroundLayer). Decisions 0006/0008 blamed resolution changes
+and the progress bar; the resolution change may have had the same effect, the progress bar did not.

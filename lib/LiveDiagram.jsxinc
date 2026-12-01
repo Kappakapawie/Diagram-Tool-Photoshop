@@ -410,25 +410,40 @@ LD.deleteId = function (id) {
     executeAction(LD.C("Dlt "), desc, DialogModes.NO);
 };
 
+// One property of the active document. Never read the whole document descriptor: it includes the print
+// settings, and building those makes Photoshop contact the printer ("Waiting for printer connection", ~3.7 s
+// in the user's timing log).
+LD.docProp = function (key) {
+    var ref = new ActionReference();
+    ref.putProperty(LD.C("Prpr"), LD.S(key));
+    ref.putEnumerated(LD.C("Dcmn"), LD.C("Ordn"), LD.C("Trgt"));
+    var d = executeActionGet(ref);
+    return d.hasKey(LD.S(key)) ? d : null;
+};
+
 // IDs of all selected layers (empty if none).
 LD.selectedIds = function () {
-    var out = [], ref = new ActionReference();
-    ref.putEnumerated(LD.C("Dcmn"), LD.C("Ordn"), LD.C("Trgt"));
-    var d = executeActionGet(ref), hasBg = true;
-    try { app.activeDocument.backgroundLayer; } catch (e) { hasBg = false; }
-    if (d.hasKey(LD.S("targetLayersIDs"))) {
+    var out = [], d = null, i;
+    try { d = LD.docProp("targetLayersIDs"); } catch (e1) {}
+    if (d) {
         var ids = d.getList(LD.S("targetLayersIDs"));
-        for (var k = 0; k < ids.count; k++) out.push(ids.getReference(k).getIdentifier());
-    } else if (d.hasKey(LD.S("targetLayers"))) {
-        var list = d.getList(LD.S("targetLayers"));
-        for (var i = 0; i < list.count; i++) {
-            var r = new ActionReference();
-            r.putIndex(LD.C("Lyr "), list.getReference(i).getIndex() + (hasBg ? 0 : 1));
-            try { out.push(executeActionGet(r).getInteger(LD.S("layerID"))); } catch (e2) {}
-        }
-    } else {
-        try { out.push(LD.activeLayerId()); } catch (e3) {}
+        for (i = 0; i < ids.count; i++) out.push(ids.getReference(i).getIdentifier());
+        return out;
     }
+    try { d = LD.docProp("targetLayers"); } catch (e2) {}
+    if (d) {
+        var hasBg = false;
+        try { var bg = LD.docProp("hasBackgroundLayer"); hasBg = bg ? bg.getBoolean(LD.S("hasBackgroundLayer")) : false; } catch (e3) {}
+        var list = d.getList(LD.S("targetLayers"));
+        for (i = 0; i < list.count; i++) {
+            var r = new ActionReference();
+            r.putProperty(LD.C("Prpr"), LD.S("layerID"));
+            r.putIndex(LD.C("Lyr "), list.getReference(i).getIndex() + (hasBg ? 0 : 1));
+            try { out.push(executeActionGet(r).getInteger(LD.S("layerID"))); } catch (e4) {}
+        }
+        return out;
+    }
+    try { out.push(LD.activeLayerId()); } catch (e5) {}
     return out;
 };
 

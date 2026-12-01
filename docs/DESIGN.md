@@ -24,3 +24,5 @@ Vision in `README.md`.
   layer selection as an extra trigger, and logs what it did to test/out/events.log.
 - **Busy feedback** comes from the panel (spinner, disabled buttons). Photoshop's progress bar is not used: it is
   suspected of triggering the "Waiting for printer connection" pop-up; the panel's Check button times the suspects.
+- **No printer queries:** never read the whole document descriptor (it builds print settings); read single
+  properties. Every action records step timings (`timing.txt` in the panel folder) to catch slow calls.
