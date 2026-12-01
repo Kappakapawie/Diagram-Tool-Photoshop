@@ -920,3 +920,6 @@ LD.unsetup = function () {
     LD.msg(n ? "Live diagrams are off. Use \"Diagram - Fix Arrows\" after moving cards." : "Live diagrams were not set up.");
     return true;
 };
+
+// Last expression: the value $.evalFile returns, so the panel can keep the core global.
+LD;
