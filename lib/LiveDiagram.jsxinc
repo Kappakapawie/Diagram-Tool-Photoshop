@@ -769,8 +769,10 @@ LD.toggleDirection = function () {
 
 // Brings the diagram up to date with the canvas. all = true re-draws every arrow (Fix Arrows);
 // otherwise only arrows of cards that moved or were resized (the automatic handler). Returns the number of changed cards.
+LD.changedCards = [];
 LD.sync = function (m, all) {
     var changed = {}, n = 0, i;
+    LD.changedCards = [];
     for (i = 0; i < m.cards.length; i++) {
         var c = m.cards[i], f = LD.frameOf(c.shapeId);
         if (!f) continue;
@@ -778,7 +780,7 @@ LD.sync = function (m, all) {
         var moved = Math.abs(f.x - c.f.x) > 0 || Math.abs(f.y - c.f.y) > 0;
         if (resized) LD.refitCard(m, c, f);
         else c.f = f;
-        if (resized || moved) { changed[c.id] = true; n++; }
+        if (resized || moved) { changed[c.id] = true; n++; LD.changedCards.push(c); }
     }
     for (i = 0; i < m.links.length; i++) {
         var l = m.links[i];
@@ -812,11 +814,18 @@ LD.fixArrows = function () {
 // selects that group (user report). Do the same here: hide/show it and select it once; LD.run then restores the
 // user's own selection.
 LD.touchArrows = function (m) {
+    var did = [];
     try {
         var set = LD.layerById(m.arrowsSet);
         set.visible = false;
         set.visible = true;
+        did.push("arrows");
     } catch (e) { LD.log("touch arrows failed: " + e); }
+    // the user's own fix: clicking a layer INSIDE the moved card's group makes Photoshop show the new arrows
+    for (var i = 0; i < LD.changedCards.length; i++) {
+        try { LD.selectId(LD.changedCards[i].shapeId, false); did.push("card"); } catch (e2) { LD.log("touch card failed: " + e2); }
+    }
+    LD.touched = did.join("+");
 };
 
 // Small event log (test/out/events.log next to the scripts) so timing problems can be seen. Kept under ~100 KB.
@@ -844,18 +853,19 @@ LD.onEvent = function (eventName) {
             if (!f || f.x !== m.cards[i].f.x || f.y !== m.cards[i].f.y || Math.abs(f.w - m.cards[i].f.w) > 1 || Math.abs(f.h - m.cards[i].f.h) > 1) dirty = true;
         }
         for (i = 0; i < m.links.length && !dirty; i++) if (!LD.exists(m.links[i].arrow)) dirty = true;
-        if (!dirty) { LD.log(ev + " no change"); return; }
+        if (!dirty) { LD.log("v4 " + ev + " no change"); return; }
         var q = typeof LD_QUIET !== "undefined" ? LD_QUIET : undefined;
         LD_QUIET = true;
         $.global.LD_BUSY = false;
         var n = 0;
+        LD.touched = "";
         LD.run("Fix Arrows", function (m2) { n = LD.sync(m2, false); if (n) LD.touchArrows(m2); }, { needDiagram: true });
         LD_QUIET = q;
         // A script run by a notifier changes the document but Photoshop doesn't repaint until the next click
         // (seen in the user's event log), so force a redraw.
         var redraw = "redrawn";
         try { app.refresh(); } catch (eR) { redraw = "redraw failed: " + eR; }
-        LD.log(ev + " updated " + n + " card(s), " + redraw + (LD.ctx && LD.ctx.err ? " ERROR " + LD.ctx.err : ""));
+        LD.log("v4 " + ev + " updated " + n + " card(s), touched " + (LD.touched || "-") + ", " + redraw + (LD.ctx && LD.ctx.err ? " ERROR " + LD.ctx.err : ""));
     } finally {
         $.global.LD_BUSY = false;
     }
