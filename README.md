@@ -59,7 +59,7 @@ and edit the file without the scripts.
    open **File → Scripts** → click a script → press the keys → **Accept**. Suggestion: F2 Add Card (Rounded),
    F3 Add Child, F4 Connect, F5 Add Note, F6 Toggle Direction, F7 Fix Arrows.
 
-**Working with it:** move cards with the Move tool or arrow keys and resize them with Free Transform (Ctrl+T) on
+**Working with it:** a card's shape, headline and text are linked (chain icon in the Layers panel), so grabbing any part moves the whole card. Move cards with the Move tool or arrow keys and resize them with Free Transform (Ctrl+T) on
 the card's group; the text re-flows at its normal size instead of stretching. Edit texts with the Type tool. Delete
 a card or an arrow by deleting its layer; the rest updates on the next move or with Fix Arrows. Undoing a move takes
 two Ctrl+Z presses (the arrow fix, then the move). After an undo, press Fix Arrows if arrows look off.

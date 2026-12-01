@@ -691,9 +691,21 @@ LD.buildCard = function (m, shape, f, head, body, groupId, look) {
         isNote ? c.noteFill : c.fill, isNote ? null : c.stroke, isNote ? 0 : cfg.strokeWidth);
     try { LD.layerById(card.shapeId).move(group, ElementPlacement.PLACEATEND); } catch (e) {}
     LD.mark("card.order");
+    LD.linkCard(card);
+    LD.mark("card.link");
     card.f = LD.frameOf(card.shapeId) || f;
     LD.mark("card.frame"); // what Photoshop really made, so later comparisons are exact
     return card;
+};
+
+// Link a card's shape, headline and text (Photoshop's chain icon), so grabbing any part with the Move tool or
+// Free Transform moves the whole card. Native: works without the scripts and needs no update afterwards.
+LD.linkCard = function (c) {
+    try {
+        var shape = LD.layerById(c.shapeId), ids = [c.headId, c.bodyId];
+        for (var i = 0; i < ids.length; i++) if (ids[i] && LD.exists(ids[i])) shape.link(LD.layerById(ids[i]));
+        return true;
+    } catch (e) { if (LD.log) LD.log("link failed: " + e); return false; }
 };
 
 LD.drawArrow = function (m, link) {
@@ -892,6 +904,7 @@ LD.sync = function (m, all) {
     }
     if (all) { // keep the Layers panel readable: card groups are named after their headline
         for (i = 0; i < m.cards.length; i++) {
+            LD.linkCard(m.cards[i]); // cards made before linking existed get linked too
             var h = m.cards[i].headId ? LD.textOf(m.cards[i].headId) : null;
             if (h) try { LD.layerById(m.cards[i].id).name = String(h).split(/\r|\n/)[0]; } catch (e) {}
         }

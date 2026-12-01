@@ -44,3 +44,9 @@ The user's timing log showed the printer wait (3.7 s) in reading the selected la
 document descriptor, which includes print settings and makes Photoshop contact the printer. Scripts now ask only
 for the property they need (targetLayersIDs, hasBackgroundLayer). Decisions 0006/0008 blamed resolution changes
 and the progress bar; the resolution change may have had the same effect, the progress bar did not.
+
+## 0010: Cards hold together with linked layers, not smart objects
+The user wants a card to move as one piece. Prototype (commit 29e45f5, prototype/smart-card): smart-object cards
+edited by double-click worked (caught in ~0.2 s, edit ~0.85 s) but the tab flashed on every double-click and save,
+which Photoshop can't hide. Photoshop's native layer linking moves all parts together with no script, no flash,
+and keeps text editable on the canvas, so each card's shape, headline and text are linked.

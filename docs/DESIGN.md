@@ -26,3 +26,5 @@ Vision in `README.md`.
   suspected of triggering the "Waiting for printer connection" pop-up; the panel's Check button times the suspects.
 - **No printer queries:** never read the whole document descriptor (it builds print settings); read single
   properties. Every action records step timings (`timing.txt` in the panel folder) to catch slow calls.
+- **Cards hold together** through Photoshop's layer linking (shape + headline + text): grabbing any part moves or
+  transforms the whole card natively. Fix Arrows links older cards.
