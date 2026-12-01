@@ -808,6 +808,17 @@ LD.fixArrows = function () {
 };
 
 // Called by the notifier after move / transform / delete. Must be fast and silent for everything else.
+// Photoshop keeps showing a cached picture of the Arrows group after a notifier script changed it, until the user
+// selects that group (user report). Do the same here: hide/show it and select it once; LD.run then restores the
+// user's own selection.
+LD.touchArrows = function (m) {
+    try {
+        var set = LD.layerById(m.arrowsSet);
+        set.visible = false;
+        set.visible = true;
+    } catch (e) { LD.log("touch arrows failed: " + e); }
+};
+
 // Small event log (test/out/events.log next to the scripts) so timing problems can be seen. Kept under ~100 KB.
 LD.log = function (line) {
     if (!LD.logFile) return;
@@ -838,7 +849,7 @@ LD.onEvent = function (eventName) {
         LD_QUIET = true;
         $.global.LD_BUSY = false;
         var n = 0;
-        LD.run("Fix Arrows", function (m2) { n = LD.sync(m2, false); }, { needDiagram: true });
+        LD.run("Fix Arrows", function (m2) { n = LD.sync(m2, false); if (n) LD.touchArrows(m2); }, { needDiagram: true });
         LD_QUIET = q;
         // A script run by a notifier changes the document but Photoshop doesn't repaint until the next click
         // (seen in the user's event log), so force a redraw.
