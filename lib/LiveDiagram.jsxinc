@@ -1004,7 +1004,7 @@ LD.syncPoints = function (m, c) {
         var f = LD.geo.pointFrame(c.f, c.shape, i, c.scale, radius);
         if (!has) {
             look = look || LD.look(c.theme, c.scale);
-            c.pointIds[i] = LD.drawShape(LD.pointsGroup(m, c), [LD.geo.shapePoints(f, "circle")], "point " + i, look.stroke, "#ffffff", 2);
+            c.pointIds[i] = LD.drawPoint(m, c, i, f, look);
             n++;
             continue;
         }
@@ -1013,6 +1013,25 @@ LD.syncPoints = function (m, c) {
         if (Math.abs(dx) >= 1 || Math.abs(dy) >= 1) { LD.layerById(id).translate(new UnitValue(dx, "px"), new UnitValue(dy, "px")); n++; }
     }
     return n;
+};
+
+// Draw point i, then check it really exists where it should; try once more if not. Problems are collected in
+// LD.pointProblems (shown in the status line) and written to the event log.
+LD.pointProblems = [];
+LD.drawPoint = function (m, c, i, f, look) {
+    var id = 0, err = "";
+    for (var attempt = 0; attempt < 2; attempt++) {
+        try {
+            id = LD.drawShape(LD.pointsGroup(m, c), [LD.geo.shapePoints(f, "circle")], "point " + i, look.stroke, "#ffffff", 2);
+            var got = LD.frameOf(id);
+            if (got && Math.abs(got.x + got.w / 2 - (f.x + f.w / 2)) <= 2 && Math.abs(got.y + got.h / 2 - (f.y + f.h / 2)) <= 2) return id;
+            err = got ? "drawn at " + got.x + "," + got.y + " instead of " + f.x + "," + f.y : "no layer after drawing";
+            LD.deleteId(id); id = 0;
+        } catch (e) { err = String(e) + (e.line ? " (line " + e.line + ")" : ""); id = 0; }
+    }
+    LD.pointProblems.push(LD.POINT_NAMES[i] + ": " + err);
+    LD.log("point " + i + " of card " + c.id + " failed: " + err);
+    return id;
 };
 
 // Was point layer `id` (point i of card c) dragged away from its place? Returns the drop point or null.
@@ -1385,11 +1404,13 @@ LD.togglePoint = function (i) {
             input.push({ mask: sel[k].mask || "00000000", used: used });
         }
         var r = LD.geo.togglePoints(input, i);
+        LD.pointProblems = [];
         for (k = 0; k < sel.length; k++) { sel[k].mask = r.masks[k]; LD.syncPoints(m, sel[k]); }
         LD.touchDots(m); // make Photoshop redraw the points group (it can keep showing an old picture of it)
         text = (r.masks[0].charAt(i) === "1" ? "Point on" : "Point off") + " for " + sel.length + " card" + (sel.length === 1 ? "" : "s") +
                (r.kept ? " (kept on " + r.kept + " card" + (r.kept === 1 ? "" : "s") + ": arrows use it)" : "") + ". " +
-               (sel.length === 1 ? "Card now has: " + LD.pointsDrawn(sel[0]) + "." : "");
+               (sel.length === 1 ? "Card now has: " + LD.pointsDrawn(sel[0]) + "." : "") +
+               (LD.pointProblems.length ? " PROBLEM drawing " + LD.pointProblems.join("; ") : "");
     }, { needDiagram: true });
     if (ok) LD.msg(text);
     return ok;

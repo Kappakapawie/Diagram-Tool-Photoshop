@@ -107,6 +107,7 @@
   <h2>Text (all cards)</h2>
   <div class="row"><label>Headline</label><select id="hf" title="Headline font"></select><input type="number" id="hs" min="4" max="200" title="Headline size (px)"></div>
   <div class="row"><label>Text</label><select id="bf" title="Text font"></select><input type="number" id="bs" min="4" max="200" title="Text size (px)"></div>
+  <div class="pickhint" id="fontinfo">Loading fonts...</div>
 
   <h2>New card style</h2>
   <div class="row">
@@ -219,19 +220,23 @@
     });
   }
   // Installed fonts, fetched in batches of 150 so a big font folder doesn't overload the panel bridge.
+  function fontInfo(text, bad) { var el = document.getElementById("fontinfo"); el.textContent = text; el.style.color = bad ? "var(--err)" : ""; }
   function loadFonts() {
     var list = [], BATCH = 150;
     host("LDP.fontCount()", function (r) {
       var p = split(r);
-      if (p.kind !== "OK") { show("Fonts: " + p.text, "err"); return; }
+      if (p.kind !== "OK") { fontInfo("Could not read fonts: " + p.text, true); return; }
       var total = +p.text, start = 0;
+      if (!total) { fontInfo("Photoshop reported 0 installed fonts.", true); return; }
       (function next() {
         if (start >= total) return done();
         host("LDP.fonts(" + start + "," + BATCH + ")", function (r2) {
           var p2 = split(r2);
-          if (p2.kind !== "OK") { show("Fonts: " + p2.text, "err"); return done(); }
+          if (p2.kind !== "OK") { fontInfo("Stopped reading fonts at " + start + " of " + total + ": " + p2.text, true); return done(); }
           p2.text.split("\n").forEach(function (l) { var x = l.split("\t"); if (x.length === 2 && x[1]) list.push(x); });
-          start += BATCH; next();
+          start += BATCH;
+          fontInfo("Loading fonts... " + Math.min(start, total) + " of " + total);
+          next();
         });
       })();
       function done() {
@@ -242,7 +247,7 @@
         });
         fontsLoaded = list.length > 0;
         paint();
-        if (!busyNow && !statusEl.classList.contains("err")) show(list.length + " fonts loaded. Pick a headline and text font below.", "");
+        if (list.length) fontInfo(list.length + " fonts available.");
       }
     });
   }
@@ -290,9 +295,9 @@
       report(r);
       refresh(function () {
         if (split(r).kind === "OK") show(state.doc ? "Ready." : "Ready. Add a card to start (a document is made if none is open).", "");
+        loadFonts();
       });
     });
-    loadFonts();
     // keep the switches in step with the active document
     try { cep.addEventListener("documentAfterActivate", function () { if (!busyNow) refresh(); }); } catch (e) {}
     // and the point picker with the selection: ask Photoshop to tell the panel about layer selections ("slct")
