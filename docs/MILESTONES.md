@@ -39,7 +39,7 @@
     "text re-flows on resize" behaviour of M1, or does M3 replace it?
   - Linked vs embedded smart objects (shared card templates that update everywhere).
 - Done when: _TBD_ (after the prototype)
-- Status: planned
+- Status: done (decided 2026-12-01: prototype showed unavoidable tab flashing; cards use linked layers instead, decision 0010)
 
 ## M4: Section frames
 - Goals: G1, G2, G3
