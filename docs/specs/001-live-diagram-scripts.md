@@ -137,7 +137,7 @@ Everything stays ordinary Photoshop layers, so anyone can open and edit the file
 - Tidy / auto-layout of an existing diagram, and importing DrawDiagram's text syntax (M2).
 - The optional CEP button panel (M2).
 - UXP plugins and anything that needs the Creative Cloud app - decision 0005.
-- Elbow routing around other cards; M1 arrows are straight edge to edge.
+- (Moved into scope 2026-12-01, decision 0007: arrows are right-angled and avoid other cards.)
 - Editing card text from a script or dialog; text is edited with Photoshop's Type tool.
 
 ## Further Notes
@@ -148,3 +148,5 @@ Everything stays ordinary Photoshop layers, so anyone can open and edit the file
 - An automatic re-attach is its own history step, so undoing a move takes two undo presses (the arrow fix, then
   the move). This is known and accepted for M1.
 - The scripts only run when the user acts, so there is no background process.
+- 2026-12-01 change (user): arrows use only 90-degree angles (straight, L, Z or U shape, picking one that
+  crosses no other card), and selecting a layer is also a trigger for the arrow update (decision 0007).

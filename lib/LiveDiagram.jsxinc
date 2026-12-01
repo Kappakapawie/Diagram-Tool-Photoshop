@@ -28,6 +28,7 @@ LD.cfg = {
     noteFill: "#fff4b8",
     text: "#1b2733", bodyText: "#3d4b59",
     line: "#2b3a4a", lineWidth: 3, arrowGap: 6,
+    minLeg: 24,                       // px, shortest straight piece of an elbow arrow (room for the head)
     direction: "R"                    // default for new diagrams: R = children to the right, D = below
 };
 
@@ -110,6 +111,73 @@ LD.geo.arrowLine = function (fa, sa, fb, sb) {
     return [ax + dx / len * ta, ay + dy / len * ta, bx - dx / len * tb, by - dy / len * tb];
 };
 
+// Does segment (x1,y1)-(x2,y2) pass through frame f (grown by pad)? Liang-Barsky clip.
+LD.geo.segHits = function (x1, y1, x2, y2, f, pad) {
+    var x0 = f.x - pad, xa = f.x + f.w + pad, y0 = f.y - pad, ya = f.y + f.h + pad;
+    var t0 = 0, t1 = 1, dx = x2 - x1, dy = y2 - y1, p = [-dx, dx, -dy, dy], q = [x1 - x0, xa - x1, y1 - y0, ya - y1];
+    for (var i = 0; i < 4; i++) {
+        if (Math.abs(p[i]) < 1e-9) { if (q[i] < 0) return false; continue; }
+        var t = q[i] / p[i];
+        if (p[i] < 0) { if (t > t1) return false; if (t > t0) t0 = t; }
+        else { if (t < t0) return false; if (t < t1) t1 = t; }
+    }
+    return true;
+};
+
+LD.geo.routeHits = function (pts, others) {
+    var n = 0;
+    for (var k = 0; k < others.length; k++)
+        for (var i = 0; i + 1 < pts.length; i++)
+            if (LD.geo.segHits(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], others[k], 4)) { n++; break; }
+    return n;
+};
+
+// Right-angled route from card a to card b: a list of points [[x, y], ...], every piece horizontal or vertical.
+// Tries, in order: straight (cards line up), L sideways-then-down (into the top/bottom of b), L down-then-sideways,
+// Z horizontal, Z vertical, U around the outside. Takes the first that crosses no other card (others = their frames), else the one
+// crossing the fewest. Falls back to a straight edge-to-edge line when cards are too close for a right angle.
+LD.geo.route = function (fa, sa, fb, sb, others) {
+    var g = LD.cfg.arrowGap, L = LD.cfg.minLeg, cands = [];
+    var acx = fa.x + fa.w / 2, acy = fa.y + fa.h / 2, bcx = fb.x + fb.w / 2, bcy = fb.y + fb.h / 2;
+    var sx = bcx >= acx ? 1 : -1, sy = bcy >= acy ? 1 : -1;
+    var aSide = sx > 0 ? fa.x + fa.w : fa.x, bSide = sx > 0 ? fb.x : fb.x + fb.w;      // facing vertical edges
+    var aEdge = sy > 0 ? fa.y + fa.h : fa.y, bEdge = sy > 0 ? fb.y : fb.y + fb.h;      // facing horizontal edges
+    var flat = function (s) { return s === "rect" || s === "round" || s === "note"; };
+    var gapX = (bSide - aSide) * sx, gapY = (bEdge - aEdge) * sy;
+    // straight: centres line up, or flat sides overlap enough
+    if (gapX >= L && Math.abs(acy - bcy) < 1) cands.push([[aSide + sx * g, acy], [bSide - sx * g, acy]]);
+    if (gapY >= L && Math.abs(acx - bcx) < 1) cands.push([[acx, aEdge + sy * g], [acx, bEdge - sy * g]]);
+    var oy0 = Math.max(fa.y, fb.y) + 12, oy1 = Math.min(fa.y + fa.h, fb.y + fb.h) - 12;
+    if (gapX >= L && oy1 >= oy0 && flat(sa) && flat(sb)) { var y = Math.round((oy0 + oy1) / 2); cands.push([[aSide + sx * g, y], [bSide - sx * g, y]]); }
+    var ox0 = Math.max(fa.x, fb.x) + 12, ox1 = Math.min(fa.x + fa.w, fb.x + fb.w) - 12;
+    if (gapY >= L && ox1 >= ox0 && flat(sa) && flat(sb)) { var x = Math.round((ox0 + ox1) / 2); cands.push([[x, aEdge + sy * g], [x, bEdge - sy * g]]); }
+    // L: sideways out of a, then down/up into b's top/bottom (the user's sketch)
+    if ((bcx - aSide) * sx >= L && (bEdge - acy) * sy >= L) cands.push([[aSide + sx * g, acy], [bcx, acy], [bcx, bEdge - sy * g]]);
+    // L: down/up out of a, then sideways into b's side
+    if ((bcy - aEdge) * sy >= L && (bSide - acx) * sx >= L) cands.push([[acx, aEdge + sy * g], [acx, bcy], [bSide - sx * g, bcy]]);
+    // Z horizontal / vertical
+    if (gapX >= 2 * L) { var mx = Math.round((aSide + bSide) / 2); cands.push([[aSide + sx * g, acy], [mx, acy], [mx, bcy], [bSide - sx * g, bcy]]); }
+    if (gapY >= 2 * L) { var my = Math.round((aEdge + bEdge) / 2); cands.push([[acx, aEdge + sy * g], [acx, my], [bcx, my], [bcx, bEdge - sy * g]]); }
+    // U around the outside (cards too close for anything above): over the top, under, left, right
+    var top = Math.min(fa.y, fb.y) - L, bot = Math.max(fa.y + fa.h, fb.y + fb.h) + L;
+    var left = Math.min(fa.x, fb.x) - L, right = Math.max(fa.x + fa.w, fb.x + fb.w) + L;
+    {
+        cands.push([[acx, fa.y - g], [acx, top], [bcx, top], [bcx, fb.y - g]]);
+        cands.push([[acx, fa.y + fa.h + g], [acx, bot], [bcx, bot], [bcx, fb.y + fb.h + g]]);
+        cands.push([[fa.x - g, acy], [left, acy], [left, bcy], [fb.x - g, bcy]]);
+        cands.push([[fa.x + fa.w + g, acy], [right, acy], [right, bcy], [fb.x + fb.w + g, bcy]]);
+    }
+    var best = null, bestHits = 1e9;
+    for (var i = 0; i < cands.length; i++) {
+        var h = LD.geo.routeHits(cands[i], others || []);
+        if (h === 0) return cands[i];
+        if (h < bestHits) { bestHits = h; best = cands[i]; }
+    }
+    if (best) return best;
+    var line = LD.geo.arrowLine(fa, sa, fb, sb);
+    return line ? [[line[0], line[1]], [line[2], line[3]]] : null;
+};
+
 // Point list helper: { x, y, l: in-handle, r: out-handle }.
 LD.geo.pt = function (x, y, lx, ly, rx, ry) {
     return { x: x, y: y, l: [lx === undefined ? x : lx, ly === undefined ? y : ly], r: [rx === undefined ? x : rx, ry === undefined ? y : ry] };
@@ -133,16 +201,26 @@ LD.geo.shapePoints = function (f, shape) {
 };
 
 // Arrow polygon(s): a thin quad for the line and a triangle head at the end.
-LD.geo.arrowPolys = function (line) {
-    var P = LD.geo.pt, lw = LD.cfg.lineWidth, x1 = line[0], y1 = line[1], x2 = line[2], y2 = line[3];
-    var dx = x2 - x1, dy = y2 - y1, len = Math.sqrt(dx * dx + dy * dy);
-    var ux = dx / len, uy = dy / len, px = -uy, py = ux, w = lw / 2;
-    var hl = Math.min(Math.max(10, lw * 4), len * 0.45), hw = hl * 0.45;
-    var ex = x2 - ux * hl * 0.9, ey = y2 - uy * hl * 0.9, bx = x2 - ux * hl, by = y2 - uy * hl;
-    return [
-        [P(x1 + px * w, y1 + py * w), P(ex + px * w, ey + py * w), P(ex - px * w, ey - py * w), P(x1 - px * w, y1 - py * w)],
-        [P(x2, y2), P(bx + px * hw, by + py * hw), P(bx - px * hw, by - py * hw)]
-    ];
+// Arrow along a polyline pts = [[x, y], ...]: one thin quad per piece, a square at each bend, a head at the end.
+LD.geo.arrowPolys = function (pts) {
+    var P = LD.geo.pt, lw = LD.cfg.lineWidth, w = lw / 2, subs = [], i;
+    pts = pts.slice(0);
+    var n = pts.length, ex = pts[n - 1][0], ey = pts[n - 1][1], fx = pts[n - 2][0], fy = pts[n - 2][1];
+    var dx = ex - fx, dy = ey - fy, len = Math.sqrt(dx * dx + dy * dy) || 1, ux = dx / len, uy = dy / len;
+    var hl = Math.min(Math.max(10, lw * 4), len * 0.8), hw = hl * 0.45, px = -uy, py = ux;
+    var bx = ex - ux * hl, by = ey - uy * hl;
+    var head = [P(ex, ey), P(bx + px * hw, by + py * hw), P(bx - px * hw, by - py * hw)];
+    pts[n - 1] = [ex - ux * hl * 0.9, ey - uy * hl * 0.9];
+    for (i = 0; i + 1 < n; i++) {
+        var x1 = pts[i][0], y1 = pts[i][1], x2 = pts[i + 1][0], y2 = pts[i + 1][1];
+        var sx = x2 - x1, sy = y2 - y1, sl = Math.sqrt(sx * sx + sy * sy);
+        if (sl < 0.5) continue;
+        var qx = -sy / sl * w, qy = sx / sl * w;
+        subs.push([P(x1 + qx, y1 + qy), P(x2 + qx, y2 + qy), P(x2 - qx, y2 - qy), P(x1 - qx, y1 - qy)]);
+        if (i > 0) subs.push([P(x1 - w, y1 - w), P(x1 + w, y1 - w), P(x1 + w, y1 + w), P(x1 - w, y1 + w)]);
+    }
+    subs.push(head);
+    return subs;
 };
 
 // Text boxes inside a card: { head: {x,y,w,h}, body: {x,y,w,h}, align: "left"|"center" }.
@@ -564,9 +642,11 @@ LD.drawArrow = function (m, link) {
     LD.deleteId(link.arrow);
     link.arrow = 0;
     if (!a || !b) return;
-    var line = LD.geo.arrowLine(a.f, a.shape, b.f, b.shape);
-    if (!line) return; // overlapping cards: no visible arrow, the link is kept
-    link.arrow = LD.drawShape(LD.layerById(m.arrowsSet), LD.geo.arrowPolys(line), "arrow", LD.cfg.line, null, 0);
+    var others = [];
+    for (var i = 0; i < m.cards.length; i++) if (m.cards[i] !== a && m.cards[i] !== b) others.push(m.cards[i].f);
+    var pts = LD.geo.route(a.f, a.shape, b.f, b.shape, others);
+    if (!pts) return; // overlapping cards: no visible arrow, the link is kept
+    link.arrow = LD.drawShape(LD.layerById(m.arrowsSet), LD.geo.arrowPolys(pts), "arrow", LD.cfg.line, null, 0);
 };
 
 // ---------------------------------------------------------------- actions
@@ -728,8 +808,20 @@ LD.fixArrows = function () {
 };
 
 // Called by the notifier after move / transform / delete. Must be fast and silent for everything else.
-LD.onEvent = function () {
-    if ($.global.LD_BUSY) return;
+// Small event log (test/out/events.log next to the scripts) so timing problems can be seen. Kept under ~100 KB.
+LD.log = function (line) {
+    if (!LD.logFile) return;
+    try {
+        var f = LD.logFile;
+        if (!f.parent.exists) f.parent.create();
+        if (f.exists && f.length > 100000) f.remove();
+        f.open("a"); f.writeln(new Date().getTime() % 10000000 + " " + line); f.close();
+    } catch (e) {}
+};
+
+LD.onEvent = function (eventName) {
+    var ev = eventName || "?";
+    if ($.global.LD_BUSY) { LD.log(ev + " skipped (busy)"); return; }
     if (!app.documents.length || !LD.hasDiagram()) return;
     $.global.LD_BUSY = true;
     try {
@@ -741,12 +833,14 @@ LD.onEvent = function () {
             if (!f || f.x !== m.cards[i].f.x || f.y !== m.cards[i].f.y || Math.abs(f.w - m.cards[i].f.w) > 1 || Math.abs(f.h - m.cards[i].f.h) > 1) dirty = true;
         }
         for (i = 0; i < m.links.length && !dirty; i++) if (!LD.exists(m.links[i].arrow)) dirty = true;
-        if (!dirty) return;
+        if (!dirty) { LD.log(ev + " no change"); return; }
         var q = typeof LD_QUIET !== "undefined" ? LD_QUIET : undefined;
         LD_QUIET = true;
         $.global.LD_BUSY = false;
-        LD.run("Fix Arrows", function (m2) { LD.sync(m2, false); }, { needDiagram: true });
+        var n = 0;
+        LD.run("Fix Arrows", function (m2) { n = LD.sync(m2, false); }, { needDiagram: true });
         LD_QUIET = q;
+        LD.log(ev + " updated " + n + " card(s)" + (LD.ctx && LD.ctx.err ? " ERROR " + LD.ctx.err : ""));
     } finally {
         $.global.LD_BUSY = false;
     }
@@ -754,7 +848,7 @@ LD.onEvent = function () {
 
 // ---------------------------------------------------------------- setup (notifiers)
 
-LD.EVENTS = ["move", "Trnf", "Dlt "];
+LD.EVENTS = ["move", "Trnf", "Dlt ", "slct"]; // select too: a cheap extra trigger
 
 LD.isOurNotifier = function (n) {
     try { return String(File(n.eventFile).name) === "OnDiagramEvent.jsx"; } catch (e) { return false; }

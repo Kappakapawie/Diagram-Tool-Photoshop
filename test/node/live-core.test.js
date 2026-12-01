@@ -66,10 +66,54 @@ test('overlapping cards give no arrow', () => {
   assert.strictEqual(G.arrowLine({ x: 0, y: 0, w: 200, h: 100 }, 'rect', { x: 50, y: 20, w: 200, h: 100 }, 'rect'), null);
 });
 
-test('arrow polygons: a line quad and a head whose tip is the end point', () => {
-  const p = G.arrowPolys([0, 0, 200, 0]);
-  assert.strictEqual(p.length, 2); assert.strictEqual(p[1][0].x, 200); assert.strictEqual(p[1][0].y, 0);
+test('arrow polygons: a quad per piece, a square per bend, head tip at the end point', () => {
+  const p = G.arrowPolys([[0, 0], [200, 0], [200, 150]]);
+  assert.strictEqual(p.length, 4);
+  const head = p[p.length - 1]; assert.strictEqual(head[0].x, 200); assert.strictEqual(head[0].y, 150);
 });
+
+const rightAngled = pts => pts.slice(1).every((q, i) => Math.abs(q[0] - pts[i][0]) < 0.01 || Math.abs(q[1] - pts[i][1]) < 0.01);
+const positions = { right: [600, 100], below: [100, 500], 'below-right': [600, 500], 'above-left': [-500, -400], 'close diagonal': [380, 190] };
+for (const sa of SHAPES) for (const sb of SHAPES) for (const [where, [bx, by]] of Object.entries(positions)) {
+  test(`route ${sa} -> ${sb} (${where}): right angles, starts and ends at the outlines`, () => {
+    const a = Object.assign({ x: 100, y: 100 }, G.sizeFor(sa)), b = Object.assign({ x: bx, y: by }, G.sizeFor(sb));
+    const pts = G.route(a, sa, b, sb, []);
+    assert(pts && pts.length >= 2, 'no route');
+    assert(rightAngled(pts), 'not right-angled: ' + JSON.stringify(pts));
+    const s = pts[0], e = pts[pts.length - 1];
+    assert(onOutline(a, sa, s[0], s[1]) <= LD.cfg.arrowGap + 0.5, 'start not at A outline ' + JSON.stringify(s));
+    assert(onOutline(b, sb, e[0], e[1]) <= LD.cfg.arrowGap + 0.5, 'end not at B outline ' + JSON.stringify(e));
+    for (let i = 1; i + 1 < pts.length; i++) {
+      assert(!G.segHits(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], b, -2) || i === pts.length - 1, 'route runs through B');
+    }
+  });
+}
+
+test('the sketch: card below-right gets sideways-then-down into its top', () => {
+  const a = { x: 0, y: 0, w: 200, h: 150 }, b = { x: 320, y: 360, w: 260, h: 150 };
+  const pts = G.route(a, 'round', b, 'round', []);
+  assert.strictEqual(pts.length, 3);
+  assert.strictEqual(pts[0][0], 200 + LD.cfg.arrowGap); // leaves A's right side
+  assert.strictEqual(pts[2][1], 360 - LD.cfg.arrowGap); // enters B's top
+});
+
+test('lined-up cards get a straight arrow', () => {
+  const a = { x: 0, y: 0, w: 260, h: 150 }, b = { x: 400, y: 0, w: 260, h: 150 };
+  assert.strictEqual(G.route(a, 'rect', b, 'rect', []).length, 2);
+});
+
+for (const dir of ['R', 'D']) {
+  test(`tree routes never cross other cards, direction ${dir}`, () => {
+    const s = G.sizeFor('round'), root = { x: 100, y: 100, w: s.w, h: s.h }, cards = [root], links = [];
+    const grow = (parent, n) => { const kids = []; for (let i = 0; i < n; i++) { const f = G.childSpot(parent, s.w, s.h, dir, kids, cards); kids.push(f); cards.push(f); links.push([parent, f]); } return kids; };
+    const kids = grow(root, 3); grow(kids[0], 2); grow(kids[2], 2);
+    for (const [a, b] of links) {
+      const others = cards.filter(c => c !== a && c !== b), pts = G.route(a, 'round', b, 'round', others);
+      assert(rightAngled(pts), 'not right-angled');
+      assert.strictEqual(G.routeHits(pts, others), 0, 'crosses a card: ' + JSON.stringify(pts));
+    }
+  });
+}
 
 for (const shape of SHAPES) for (const size of [[260, 150], [520, 300], [180, 110]]) {
   test(`text boxes stay inside a ${size[0]}x${size[1]} ${shape}`, () => {
@@ -123,7 +167,7 @@ if (process.argv[2]) {
   const draw = (cards, links, ox) => {
     const P = subs => subs.map(sp => { let d = 'M' + sp[0].x + ',' + sp[0].y; for (let i = 0; i < sp.length; i++) { const a = sp[i], b = sp[(i + 1) % sp.length]; d += ` C${a.r[0]},${a.r[1]} ${b.l[0]},${b.l[1]} ${b.x},${b.y}`; } return d + 'Z'; }).join(' ');
     let g = `<g transform="translate(${ox},0)">`;
-    for (const [a, b] of links) { const l = G.arrowLine(cards[a].f, cards[a].shape, cards[b].f, cards[b].shape); if (l) g += `<path d="${P(G.arrowPolys(l))}" fill="#2b3a4a"/>`; }
+    for (const [a, b] of links) { const others = cards.filter((c, i) => i !== a && i !== b).map(c => c.f); const r = G.route(cards[a].f, cards[a].shape, cards[b].f, cards[b].shape, others); if (r) g += `<path d="${P(G.arrowPolys(r))}" fill="#2b3a4a"/>`; }
     for (const c of cards) {
       const note = c.shape === 'note';
       g += `<path d="${P([G.shapePoints(c.f, c.shape)])}" fill="${note ? '#fff4b8' : '#fff'}" stroke="${note ? 'none' : '#2b3a4a'}" stroke-width="2"/>`;

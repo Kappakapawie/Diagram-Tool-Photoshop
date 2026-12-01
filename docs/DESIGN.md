@@ -19,3 +19,6 @@ Vision in `README.md`.
 - **Resolution independent without touching the document:** paths and font sizes are scaled by 72 / resolution;
   how Photoshop scales paragraph text boxes is measured once per resolution with a hidden test text. The document
   resolution is never changed (that triggers printer queries on Windows).
+- **Right-angled arrows:** routes are straight, L (sideways then into the target's top/bottom), L (down then
+  sideways), Z or U shaped, and the first one that crosses no other card is used. The notifier also listens to
+  layer selection as an extra trigger, and logs what it did to test/out/events.log.

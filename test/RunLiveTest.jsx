@@ -18,16 +18,19 @@ var LD_QUIET = true;
         try { fn(); } catch (e) { check(name, false, "error: " + e + (e.line ? " line " + e.line : "")); }
     }
     function model() { return LD.load(); }
-    function arrowsOk(m) { // every link has an arrow layer whose bounds match the line between the current frames
-        var bad = [];
-        for (var i = 0; i < m.links.length; i++) {
+    function arrowsOk(m) { // every link has an arrow layer whose bounds match its right-angled route between the current frames
+        var bad = [], i, k;
+        for (i = 0; i < m.links.length; i++) {
             var l = m.links[i], a = LD.model.card(m, l.from), b = LD.model.card(m, l.to);
-            var fa = LD.frameOf(a.shapeId), fb = LD.frameOf(b.shapeId), line = LD.geo.arrowLine(fa, a.shape, fb, b.shape);
-            if (!line) continue;
+            var fa = LD.frameOf(a.shapeId), fb = LD.frameOf(b.shapeId), others = [];
+            for (k = 0; k < m.cards.length; k++) if (m.cards[k] !== a && m.cards[k] !== b) others.push(LD.frameOf(m.cards[k].shapeId));
+            var pts = LD.geo.route(fa, a.shape, fb, b.shape, others);
+            if (!pts) continue;
             var r = LD.frameOf(l.arrow);
             if (!r) { bad.push("missing arrow " + i); continue; }
-            var tol = 20 * pxScale;
-            var x0 = Math.min(line[0], line[2]), x1 = Math.max(line[0], line[2]), y0 = Math.min(line[1], line[3]), y1 = Math.max(line[1], line[3]);
+            var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+            for (k = 0; k < pts.length; k++) { x0 = Math.min(x0, pts[k][0]); y0 = Math.min(y0, pts[k][1]); x1 = Math.max(x1, pts[k][0]); y1 = Math.max(y1, pts[k][1]); }
+            var tol = 20;
             if (Math.abs(r.x - x0) > tol || Math.abs(r.y - y0) > tol || Math.abs(r.x + r.w - x1) > tol || Math.abs(r.y + r.h - y1) > tol)
                 bad.push("arrow " + i + " off: " + [r.x, r.y, r.w, r.h].join(",") + " vs " + [Math.round(x0), Math.round(y0), Math.round(x1 - x0), Math.round(y1 - y0)].join(","));
         }

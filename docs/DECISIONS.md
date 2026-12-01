@@ -28,3 +28,8 @@ an optional shell over the same scripts.
 Temporarily switching documents to 72 ppi made Photoshop query the Windows default printer on every action
 ("Waiting for printer connection" pop-ups). The scripts now scale paths and font sizes by 72 / resolution and
 measure once how Photoshop scales paragraph text boxes at that resolution.
+
+## 0007: Right-angled arrows that avoid cards
+The user wants only 90-degree connector lines (sketch: out of the side, then down into the target's top). Arrows
+are routed as straight/L/Z/U polylines and pick the first route that crosses no other card, replacing the straight
+edge-to-edge lines of spec 001.
