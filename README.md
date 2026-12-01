@@ -9,6 +9,29 @@ needed; they run in any Photoshop from CS6 to the current version.
 `/Applications/Adobe Photoshop 2026/Presets/Scripts`) and restart. They then appear under *File → Scripts*, and you
 can give them a keyboard shortcut in *Edit → Keyboard Shortcuts → Application Menus → File → Scripts*.
 
+## Live Diagram panel (buttons for everything)
+
+A docked panel with one-click buttons for all live diagram actions. Optional: the scripts below do the same
+without it.
+
+**Install (Windows, no admin rights, no Creative Cloud):** close Photoshop, double-click **`Install.bat`**, start
+Photoshop and open **Window → Extensions (legacy) → Live Diagram**. Dock it next to Layers. Run `Install.bat`
+again after updating; it replaces the old version. **`Uninstall.bat`** removes it (and asks before removing the
+"allow home-made panels" setting, which other panels may use).
+
+| Panel | What it does |
+|---|---|
+| **Add** row | Rounded card, box, diamond, circle, note (hover for tooltips) |
+| **Build** row | Add child (connected card next to the selected one), connect selected cards, fix arrows |
+| **Children go** | → Right (mind maps, trees) or ↓ Below (flowcharts), for the active document |
+| **Arrows follow** | Automatic arrow following on/off (same as the Setup / Remove Setup scripts) |
+| **New card style** | Colour theme (Light, Dark, Warm, Blueprint, Mono) and size S / M / L for cards you add next; existing cards keep their look; the document remembers it, so the keyboard scripts use it too |
+| Status line | Spinner + "Working..." while Photoshop is busy (buttons are disabled), then the result |
+
+macOS (not tested): copy the `panel` folder and `lib` into
+`~/Library/Application Support/Adobe/CEP/extensions/LiveDiagram/` (lib inside it), then run
+`defaults write com.adobe.CSXS.11 PlayerDebugMode 1` in Terminal.
+
 ## Live diagrams: draw and keep updating on the canvas
 
 Small scripts you put on keyboard shortcuts. You draw by pressing keys and dragging things around in Photoshop;
