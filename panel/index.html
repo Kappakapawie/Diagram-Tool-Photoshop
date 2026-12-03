@@ -83,7 +83,7 @@
   </div>
 
 
-  <h2>Points</h2>
+  <h2 id="pointshead">Points</h2>
   <div class="pickrow">
     <div class="picker" id="picker">
       <button data-pt="0" title="Top-left point"></button><button data-pt="1" title="Top point"></button><button data-pt="2" title="Top-right point"></button>
@@ -186,6 +186,7 @@
       b[i].className = cls;
       b[i].title = LABELS[k] + (state.use[k] === "1" && state.sel ? " - connected, so it's locked (delete the arrow's layer to unlock)" : st === "on" ? (state.sel ? " - click to remove" : " - new cards get it (click: they don't)") : (state.sel ? " - click to add" : " - new cards don't get it (click: they do)"));
     }
+    document.getElementById("pointshead").textContent = state.sel ? "Points \u00b7 selected card" + (state.sel === 1 ? "" : "s (" + state.sel + ")") : "Points \u00b7 new cards";
     document.getElementById("pickhint").textContent = state.sel ? "For the " + state.sel + " selected card" + (state.sel === 1 ? "" : "s") + "." : "For new cards. Select cards to change theirs.";
     document.getElementById("dots").textContent = state.dots ? "Toggle points (hide)" : "Toggle points (show)";
     setFont("hf", state.hf); setFont("bf", state.bf);
