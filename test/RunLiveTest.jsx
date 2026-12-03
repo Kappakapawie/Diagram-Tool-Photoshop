@@ -419,6 +419,29 @@ $.global.LD_TEST_SHAPE = "round"; // answer "which card?" without a window
             app.activeDocument = doc;
         });
 
+        step(tag + "merged Diagram group (Ctrl+E on it)", function () {
+            var oldRoot = model().root;
+            function dragPointOf(card, k, x, y) {
+                var id = card.pointIds[k], d = LD.frameOf(id);
+                LD.selectIds([id]);
+                LD.layerById(id).translate(new UnitValue(x - (d.x + d.w / 2), "px"), new UnitValue(y - (d.y + d.h / 2), "px"));
+                LD.selectIds([id]); LD.onEvent("move");
+            }
+            LD.layerById(oldRoot).merge(); // the group becomes one pixel layer named "Diagram"
+            LD.onEvent(); // the notifier must not fail
+            LD.selectNone(); LD.addCard("rect");
+            m = model();
+            check(tag + "after merging, a new Diagram group is made", LD.isGroup(m.root) && LD.isGroup(m.cardsSet) && LD.isGroup(m.arrowsSet) && LD.isGroup(m.dotsSet), LD.lastMessage);
+            check(tag + "after merging, adding a card works", m.cards.length === 1 && LD.exists(m.cards[0].shapeId), m.cards.length + " cards");
+            var first = m.cards[0];
+            LD.selectNone(); LD.addCard("round");
+            var k = LD.model.card(model(), first.id);
+            LD.selectIds([k.id]); LD.setPoint(4, true);
+            var sec = model().cards[1];
+            dragPointOf(k, 4, sec.f.x + sec.f.w / 2, sec.f.y + sec.f.h / 2);
+            check(tag + "after merging, dragging a point connects again", model().links.length === 1, LD.lastMessage);
+        });
+
         step(tag + "save png", function () {
             doc.saveAs(new File(outDir + "/live-" + res + ".png"), new PNGSaveOptions(), true, Extension.LOWERCASE);
         });

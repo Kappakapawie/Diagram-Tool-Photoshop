@@ -3,6 +3,7 @@
 Format: `- [source, YYYY-MM-DD] item`, newest at the top.
 
 - [user, 2026-12-03] Release v1.0: run docs/RELEASE_TEST.md on the PC, fix what fails, then tag
+- [user, 2026-12-03] Fixed: merging the Diagram group (it becomes a pixel layer with the same id) broke every action; now a new Diagram group is made
 - [user, 2026-12-01] Check whether the cross-engine busy flag also explains the parked "arrows show late" problem (the notifier and panel engines raced there too)
 - [user, 2026-12-01] Parked: spec 003 section frames (M4), for later
 - [user, 2026-12-01] Done: cards hold together via linked layers (decision 0010); smart-object cards rejected after the prototype (tab flashing)

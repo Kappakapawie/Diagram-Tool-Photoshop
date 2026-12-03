@@ -785,6 +785,12 @@ LD.exists = function (id) {
     try { return d.getInteger(LD.S("layerID")) === id; } catch (e) { return false; }
 };
 
+// True only for an existing layer group (a group merged into a pixel layer keeps its id but is no group any more).
+LD.isGroup = function (id) {
+    if (!LD.exists(id)) return false;
+    try { return LD.layerDesc(id).getEnumerationValue(LD.S("layerSection")) === LD.S("layerSectionStart"); } catch (e) { return false; }
+};
+
 // Pixel frame of a layer's content, without layer effects.
 LD.frameOf = function (id) {
     var d = LD.layerDesc(id);
@@ -1027,24 +1033,25 @@ LD.hasDiagram = function () {
 // Make sure Diagram > Arrows (bottom) and Diagram > Cards (top) exist.
 LD.ensureSets = function (m) {
     var doc = app.activeDocument;
-    if (!LD.exists(m.root)) {
+    if (!LD.isGroup(m.root)) { // gone, or merged / turned into a pixel layer: start a new Diagram group
+        if (LD.exists(m.root)) { try { LD.layerById(m.root).name = "Diagram (old, merged)"; } catch (e0) {} }
         var root = doc.layerSets.add(); root.name = "Diagram";
         doc.activeLayer = root; m.root = LD.activeLayerId();
-        m.cardsSet = 0; m.arrowsSet = 0;
+        m.cardsSet = 0; m.arrowsSet = 0; m.dotsSet = 0;
     }
     var rootSet = LD.layerById(m.root);
-    if (!LD.exists(m.arrowsSet)) {
+    if (!LD.isGroup(m.arrowsSet)) {
         var a = rootSet.layerSets.add(); a.name = "Arrows";
         try { a.move(rootSet, ElementPlacement.PLACEATEND); } catch (e1) {}
         doc.activeLayer = a; m.arrowsSet = LD.activeLayerId();
     }
-    if (!LD.exists(m.cardsSet)) {
+    if (!LD.isGroup(m.cardsSet)) {
         rootSet = LD.layerById(m.root);
         var c = rootSet.layerSets.add(); c.name = "Cards";
         try { c.move(rootSet, ElementPlacement.PLACEATBEGINNING); } catch (e2) {}
         doc.activeLayer = c; m.cardsSet = LD.activeLayerId();
     }
-    if (!LD.exists(m.dotsSet)) { // connector dots above everything
+    if (!LD.isGroup(m.dotsSet)) { // connector dots above everything
         rootSet = LD.layerById(m.root);
         var d = rootSet.layerSets.add(); d.name = "Dots (drag one onto a card to connect)";
         try { d.move(rootSet, ElementPlacement.PLACEATBEGINNING); } catch (e3) {}
