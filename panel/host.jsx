@@ -125,3 +125,8 @@ LDP.fonts = function (start, count) {
     if (r && r.indexOf("ERR|") === 0) return r;
     try { return "OK|" + $.global.LD.fontList(start, count); } catch (e) { return "ERR|could not read the installed fonts: " + e; }
 };
+
+LDP.selectionKey = function () {
+    if (!LDP.loaded()) return "OK|";
+    try { return "OK|" + $.global.LD.selectionKey(); } catch (e) { return "OK|"; }
+};

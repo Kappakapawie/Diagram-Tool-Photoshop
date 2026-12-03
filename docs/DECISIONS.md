@@ -91,3 +91,10 @@ has a point there; a dot inside a square appears only when an arrow is connected
 User request: dragging a connected point must not make a new card. Dropped on another card, the arrow end moves
 there (target's switched-on point nearest the drop); dropped on empty space, the arrow is disconnected (deleted);
 dropped on its own card, nothing changes. Unconnected points keep connect / new-card behaviour (0011, 0012).
+
+## 0018: With a card selected the picker mirrors the canvas; the panel watches the selection itself
+User: the picker must match the dots on the selected card (no dot = grey). The panel never noticed canvas
+selections on the user's machine (Photoshop's select notification didn't arrive), so it showed the new-card
+setting. Now the panel polls a cheap selection fingerprint (~1 s) and refreshes on change; a selected card's picker
+state is read from its point layers (plus points arrows use), and a point deleted by hand switches off instead of
+being recreated (replaces the auto-create part of 0014).

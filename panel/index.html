@@ -302,6 +302,17 @@
         loadFonts();
       });
     });
+    // Watch the selection ourselves (Photoshop's select notification doesn't reach the panel everywhere):
+    // ask for a cheap fingerprint about once a second and refresh the picker only when it changes.
+    var lastSel = null;
+    setInterval(function () {
+      if (busyNow || document.hidden) return;
+      host("LDP.selectionKey()", function (r) {
+        var key = split(r).text;
+        if (lastSel !== null && key !== lastSel && !busyNow) refresh();
+        lastSel = key;
+      });
+    }, 900);
     // keep the switches in step with the active document
     try { cep.addEventListener("documentAfterActivate", function () { if (!busyNow) refresh(); }); } catch (e) {}
     // and the point picker with everything that changes on the canvas: ask Photoshop to tell the panel about

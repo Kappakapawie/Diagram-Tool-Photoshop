@@ -1050,6 +1050,17 @@ LD.pointDrop = function (c, i) {
     return Math.sqrt(dx * dx + dy * dy) > want.w ? { x: x, y: y } : null;
 };
 
+// A card's points as they are on the canvas (plus points arrows use, which are always kept). The canvas is the
+// truth: a point deleted by hand is switched off, nothing is added behind the user's back.
+LD.maskFromCanvas = function (m, c) {
+    var s = "";
+    for (var i = 0; i < 8; i++) {
+        var has = !!(c.pointIds && c.pointIds[i] && LD.exists(c.pointIds[i]));
+        s += has || LD.model.pointUsed(m, c, i) ? "1" : "0";
+    }
+    return s;
+};
+
 // A new card with the document's new-card points.
 LD.newCard = function (m, shape, f) {
     var note = shape === "note";
@@ -1291,6 +1302,7 @@ LD.sync = function (m, all) {
         if (resized) LD.refitCard(m, c, f);
         else c.f = f;
         if (resized || moved) { changed[c.id] = true; n++; LD.changedCards.push(c); }
+        if (selCards[c.id] && !resized && !moved) c.mask = LD.maskFromCanvas(m, c);
         if ((all || resized || moved || c.dotId || selCards[c.id] || (selPoint && selPoint.card === c)) && LD.syncPoints(m, c) && !resized && !moved) n++;
     }
     for (i = 0; i < m.links.length; i++) {
@@ -1464,6 +1476,7 @@ LD.togglePoint = function (i) {
         if (!sel.length) { text = setNew(); return; }
         var input = [], lockedAll = true;
         for (k = 0; k < sel.length; k++) {
+            sel[k].mask = LD.maskFromCanvas(m, sel[k]); // the picker shows the canvas, so a click starts from it
             var used = [];
             for (var j = 0; j < 8; j++) used.push(LD.model.pointUsed(m, sel[k], j));
             if (!used[i]) lockedAll = false;
@@ -1501,6 +1514,14 @@ LD.pointNames = function (mask) {
     return out.length ? out.join(", ") + " point" + (out.length === 1 ? "" : "s") : "no points";
 };
 
+// Cheap "what is selected" fingerprint for the panel (it polls this and refreshes only when it changes).
+LD.selectionKey = function () {
+    if (!app.documents.length) return "none";
+    var ids = []; try { ids = LD.selectedIds(); } catch (e) {}
+    var name = ""; try { name = app.activeDocument.name; } catch (e2) {}
+    return name + "|" + ids.join(",");
+};
+
 // Picker for the panel: "sel=N;pts=on,off,...;use=0,1,..." for the selected cards, or the new-card points.
 LD.pointState = function () {
     var nd = $.global.LD_NEW || {}, m = app.documents.length && LD.hasDiagram() ? LD.load() : null, sel = [], i, k;
@@ -1508,7 +1529,7 @@ LD.pointState = function () {
     var masks = [], use = [0, 0, 0, 0, 0, 0, 0, 0], ex = [0, 0, 0, 0, 0, 0, 0, 0];
     if (sel.length) {
         for (k = 0; k < sel.length; k++) {
-            masks.push(sel[k].mask || "00000000");
+            masks.push(LD.maskFromCanvas(m, sel[k]));
             for (i = 0; i < 8; i++) {
                 if (LD.model.pointUsed(m, sel[k], i)) use[i] = 1;
                 if (sel[k].pointIds && sel[k].pointIds[i] && LD.exists(sel[k].pointIds[i])) ex[i]++;
@@ -1632,7 +1653,7 @@ LD.onEvent = function (eventName) {
             }
         }
         for (i = 0; i < m.cards.length && !dirty; i++) if (m.cards[i].dotId) dirty = true; // old single dots to upgrade
-        if (!dirty) { // a selected card whose points don't match its picker (blue = a point, grey = none)
+        if (!dirty) { // a selected card whose saved points don't match the canvas (the sync adopts the canvas)
             var sel2 = []; try { sel2 = LD.selectedIds(); } catch (eS2) {}
             for (i = 0; i < sel2.length && !dirty; i++) {
                 var cc = LD.model.cardOfLayer(m, sel2[i]);
