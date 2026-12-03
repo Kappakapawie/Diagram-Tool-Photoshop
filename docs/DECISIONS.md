@@ -150,3 +150,9 @@ others, loops) stayed crooked. Now every arrow that can be straight (points faci
 or "same x"; repeated passes pull both cards of each wish toward each other (cards with more arrows move less),
 within tidyMaxShift per card and never onto another card, and the result is only used if more arrows end up
 straight. Arrows that can't be straight (e.g. bottom -> left) keep their clean L route.
+
+## 0028: Dropping a point uses distance, not "exactly inside"
+User: the target was too small (inside the shape or exactly on a dot). Now the drop goes to the card whose
+bounding box is nearest, if within dropReach (40 px, scaled with the card); the corners of a diamond's or circle's
+box count. Several cards within reach: the nearest wins, including the dragged point's own card ("back").
+Only when no card is within reach is it empty space (ask which card / disconnect).

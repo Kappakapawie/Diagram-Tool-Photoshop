@@ -29,6 +29,7 @@ LD.cfg = {
     text: "#1b2733", bodyText: "#3d4b59",
     line: "#2b3a4a", lineWidth: 3, arrowGap: 6,
     minLeg: 24,
+    dropReach: 40,                    // px, letting go of a point this close to a card's outline counts as on the card
     tidyMaxShift: 120,                // px, the most Tidy moves a card to line up its arrow
     dotRadius: 7,                     // px, connection point (drag it onto a card to connect)
     newPoints: "00000010",            // points new cards get: bottom only (see LD.geo.GRID for the order)                       // px, shortest straight piece of an elbow arrow (room for the head)
@@ -537,6 +538,26 @@ LD.geo.inside = function (f, shape, x, y) {
     if (shape === "diamond") return Math.abs(dx) / hw + Math.abs(dy) / hh <= 1;
     if (shape === "circle") return (dx * dx) / (hw * hw) + (dy * dy) / (hh * hh) <= 1;
     return Math.abs(dx) <= hw && Math.abs(dy) <= hh;
+};
+
+// How far (x, y) is from a card, measured to its bounding box (0 inside it). Generous on purpose: the corners of a
+// diamond's or circle's box count as on the card, which is how it looks to the eye.
+LD.geo.distToCard = function (f, shape, x, y) {
+    var dx = Math.max(f.x - x, 0, x - (f.x + f.w)), dy = Math.max(f.y - y, 0, y - (f.y + f.h));
+    return Math.sqrt(dx * dx + dy * dy);
+};
+
+// Where a dragged point was let go: the card whose outline is nearest, if within reach (inside counts as 0).
+// Returns { kind: "card", card } for another card, { kind: "own" } when its own card is nearest, or { kind: "empty" }.
+LD.geo.dropResolve = function (cards, source, x, y) {
+    var best = null, bd = 1e18;
+    for (var i = 0; i < cards.length; i++) {
+        var c = cards[i], reach = Math.max(LD.cfg.dropReach, LD.cfg.dropReach * (c.scale || 1)), d = LD.geo.distToCard(c.f, c.shape, x, y);
+        if (d > reach) continue;
+        if (d < bd || (d === bd && c.id !== source.id)) { bd = d; best = c; } // inside two cards: prefer the other card
+    }
+    if (!best) return { kind: "empty" };
+    return best.id === source.id ? { kind: "own" } : { kind: "card", card: best };
 };
 
 // The card a dot was dropped on (topmost first), never the dot's own card. cards: [{id, shape, f}].
@@ -1430,11 +1451,11 @@ LD.sync = function (m, all) {
 // Point d.index of d.card was dropped at (d.x, d.y): arrow to the target's switched-on point nearest the drop (any
 // point if it has none switched on), or a new connected card there. The dragged point goes back afterwards.
 LD.dropPoint = function (m, d) {
-    var src = d.card, target = LD.geo.dropTarget(m.cards, src.id, d.x, d.y), link;
-    if (LD.model.pointUsed(m, src, d.index)) return LD.dropConnectedPoint(m, d, target);
+    var src = d.card, where = LD.geo.dropResolve(m.cards, src, d.x, d.y), link;
+    var target = where.kind === "card" ? where.card : null;
+    if (LD.model.pointUsed(m, src, d.index)) return LD.dropConnectedPoint(m, d, target, where.kind === "own");
     if (!target) {
-        if (LD.geo.inside(src.f, src.shape, d.x, d.y)) return; // dropped back on its own card
-        if (LD.geo.nearOwnPoint(src.f, src.shape, d.x, d.y, src.scale, Math.round(LD.cfg.radius * (src.scale || 1))) >= 0) return; // near its own card's points
+        if (where.kind === "own") return; // let go nearest its own card: it just goes back
         // which card? asked before the change started (LD.pendingShape), or now if this drop came another way
         var shape = LD.pendingShape !== undefined ? LD.pendingShape : (function () { try { return LD.askShape(src.shape); } catch (e) { return src.shape; } })();
         LD.pendingShape = undefined;
@@ -1488,7 +1509,7 @@ LD.askShape = function (current) {
 // A connected point is the end of its arrow(s): dropped on another card the arrow end moves there (to the target's
 // switched-on point nearest the drop); dropped on empty space the arrow is disconnected (deleted); dropped back on
 // its own card nothing changes. The other end of each arrow stays where it is.
-LD.dropConnectedPoint = function (m, d, target) {
+LD.dropConnectedPoint = function (m, d, target, nearOwn) {
     var src = d.card, i, l, moved = 0, removed = 0, same = 0, keep = [];
     if (!target) { // near another point of the same card: move the arrow end(s) there
         var j = LD.geo.nearOwnPoint(src.f, src.shape, d.x, d.y, src.scale, Math.round(LD.cfg.radius * (src.scale || 1)));
@@ -1505,7 +1526,7 @@ LD.dropConnectedPoint = function (m, d, target) {
             return;
         }
     }
-    if (!target && LD.geo.inside(src.f, src.shape, d.x, d.y)) return;
+    if (!target && nearOwn) return; // near its own card but not near another point: nothing changes
     var toPort = target ? LD.geo.nearestPoint(target.f, target.shape, d.x, d.y, LD.geo.maskList(target.mask)) : -1;
     for (i = 0; i < m.links.length; i++) {
         l = m.links[i];
@@ -1950,8 +1971,7 @@ LD.onEvent = function (eventName) {
             var dp = LD.model.pointOfLayer(m, selNow[i]);
             if (!dp || LD.model.pointUsed(m, dp.card, dp.index)) continue;
             var drop = LD.pointDrop(dp.card, dp.index);
-            if (drop && !LD.geo.dropTarget(m.cards, dp.card.id, drop.x, drop.y) && !LD.geo.inside(dp.card.f, dp.card.shape, drop.x, drop.y) &&
-                LD.geo.nearOwnPoint(dp.card.f, dp.card.shape, drop.x, drop.y, dp.card.scale, Math.round(LD.cfg.radius * (dp.card.scale || 1))) < 0) {
+            if (drop && LD.geo.dropResolve(m.cards, dp.card, drop.x, drop.y).kind === "empty") {
                 LD.pendingDrop = { card: dp.card.id, index: dp.index }; // the window can change the selection: remember the point
                 LD.pendingShape = LD.askShape(dp.card.shape); // null = cancelled
                 break;

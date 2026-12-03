@@ -70,6 +70,8 @@ and edit the file without the scripts.
    open **File → Scripts** → click a script → press the keys → **Accept**. Suggestion: F2 Add Card (Rounded),
    F3 Add Child, F4 Connect, F5 Add Note, F6 Toggle Direction, F7 Fix Arrows.
 
+**Letting go of a point** counts as on a card when you're inside it or within about 40 px of it (`dropReach` in the settings); the nearest card wins.
+
 **Connection points:** cards have up to 8 points (top-left ... bottom-right); new cards get only a bottom point,
 switch more on with the panel's point picker. Drag a point with the Move tool (Auto-Select on) onto another card:
 the arrow starts at that point and ends at the target's switched-on point nearest your drop. Drop it on empty space:

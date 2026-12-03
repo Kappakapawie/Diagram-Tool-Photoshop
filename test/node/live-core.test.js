@@ -373,6 +373,22 @@ for (const shape of SHAPES) {
   });
 }
 
+test('drop reach: inside, just outside, far away, and the nearest card wins', () => {
+  const card = (id, x, y, shape = 'round') => ({ id, shape, scale: 1, f: Object.assign({ x, y }, G.sizeFor(shape)) });
+  const src = card(1, 0, 0), b = card(2, 500, 0), c = card(3, 500, 400);
+  const at = (x, y) => G.dropResolve([src, b, c], src, x, y);
+  assert.strictEqual(at(600, 75).card.id, 2, 'inside B');
+  assert.strictEqual(at(500 - 30, 75).card.id, 2, '30 px left of B still counts');
+  assert.strictEqual(at(500 - 60, 75).kind, 'empty', '60 px away is empty space');
+  assert.strictEqual(at(280, 75).kind, 'own', 'just outside its own card: own');
+  assert.strictEqual(at(630, 150 + 25).card.id, 2, 'between B and C, 25 px below B');
+  assert.strictEqual(at(630, 400 - 20).card.id, 3, 'between B and C, 20 px above C');
+  for (const shape of ['diamond', 'circle']) {
+    const d = card(4, 500, 0, shape), r = G.dropResolve([src, d], src, d.f.x + 6, d.f.y + 6);
+    assert.strictEqual(r.card && r.card.id, 4, shape + ' corner of its box is within reach');
+  }
+});
+
 test('flip rule on 5 selected elements (A->B->C, D->E)', () => {
   const m = LD.model.empty();
   'ABCDE'.split('').forEach((n, i) => m.cards.push({ id: 10 * (i + 1), shape: 'rect', shapeId: 10 * (i + 1) + 1, headId: 10 * (i + 1) + 2, bodyId: 10 * (i + 1) + 3, dotId: 10 * (i + 1) + 4, f: { x: 0, y: 0, w: 1, h: 1 } }));
