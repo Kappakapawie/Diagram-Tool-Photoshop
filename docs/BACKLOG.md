@@ -4,6 +4,15 @@ Format: `- [source, YYYY-MM-DD] item`, newest at the top.
 
 - [user, 2026-12-03] Release v1.0: run docs/RELEASE_TEST.md on the PC, fix what fails, then tag
 - [user, 2026-12-03] Fixed: merging the Diagram group (it becomes a pixel layer with the same id) broke every action; now a new Diagram group is made
+- [test run, 2026-12-03] BUG: dragging a point that is already selected does nothing (no arrow, no "which card?"
+  window); the point stays where it was let go, away from its card. Photoshop (Beta) sends no notifier event for that
+  drag (events.log shows no move/transform line), so only drags whose mouse-down also selects the point work (the
+  Auto-Select "select" event starts the update). Happens every time right after Cancel in the "which card?" window,
+  and after clicking a point first. Not caused by Show Transform Controls. Clicking the stuck point again recovers it.
+  Likely the same cause as the "arrows show late" problem below (a card that is already selected is moved).
+- [test run, 2026-12-03] Drop reach (decision 0028) verified in Photoshop (Beta): inside, 17/25/34 px outside ->
+  connects; 45 px -> "which card?"; diamond box corner -> connects; own card box -> point goes back; connected point
+  on its own target keeps the arrow, on empty space removes it. Making a new card took ~5 s and showed late.
 - [user, 2026-12-01] Check whether the cross-engine busy flag also explains the parked "arrows show late" problem (the notifier and panel engines raced there too)
 - [user, 2026-12-01] Parked: spec 003 section frames (M4), for later
 - [user, 2026-12-01] Done: cards hold together via linked layers (decision 0010); smart-object cards rejected after the prototype (tab flashing)
