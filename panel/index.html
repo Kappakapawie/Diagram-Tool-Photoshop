@@ -89,15 +89,8 @@
     </div>
     <div>
       <div class="pickhint" id="pickhint">For new cards.</div>
-      <div class="legend" id="pickdebug" style="color:#777;word-break:break-all"></div>
       <div class="legend"><b style="background:var(--btn-on)"></b>point &nbsp;<b style="background:var(--btn)"></b>no point<br>&#9679; connected (locked)</div>
     </div>
-  </div>
-
-  <!-- TEST ONLY: a toggle square with no function, to check that colours switch in this panel -->
-  <div class="row" style="justify-content:flex-start;gap:8px">
-    <button id="testtoggle" data-test="1" style="width:22px;height:22px;border:0;border-radius:3px;padding:0;cursor:pointer;background:#454545"></button>
-    <span class="pickhint">Test button (no function): grey / blue</span>
   </div>
 
   <h2>Text (all cards)</h2>
@@ -152,7 +145,7 @@
   function busy(on) {
     busyNow = on;
     var all = controls();
-    for (var i = 0; i < all.length; i++) if (!all[i].dataset.test) all[i].disabled = on;
+    for (var i = 0; i < all.length; i++) all[i].disabled = on;
     if (on) { show("Working...", "busy"); slowEl.textContent = ""; }
   }
   function quote(s) { return JSON.stringify(String(s)); }
@@ -239,8 +232,6 @@
             if (state.info && !busyNow) show(state.info, ""); // what Photoshop reported, in plain words
           }
         }
-        // what Photoshop reported, for troubleshooting the picker
-        document.getElementById("pickdebug").textContent = "PS: " + (p2.kind === "OK" ? p2.text.replace(/;ex=.*$/, "").replace(/,/g, "") : r2) + (seq === clickSeq ? "" : " (old, ignored)");
         paint();
         if (done) done(r);
       });
@@ -283,12 +274,6 @@
     busy(true);
     host(code, function (r) { busy(false); report(r); refresh(); });
   }
-
-  // TEST ONLY: grey <-> blue, set directly on the element (no state, no Photoshop, no refresh touches it)
-  (function () {
-    var t = document.getElementById("testtoggle"), blue = false;
-    t.onclick = function () { blue = !blue; t.style.background = blue ? "#2d8ceb" : "#454545"; };
-  })();
 
   // wire up
   var acts = document.querySelectorAll(".act");

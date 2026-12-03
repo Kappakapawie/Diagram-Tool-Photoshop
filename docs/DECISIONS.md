@@ -115,3 +115,9 @@ Photoshop's wrong report itself is still to be found (the "PS:" line under the p
 The user's screenshots showed Photoshop reporting the right points in words but "all on" for the squares, from the
 same data: LD.geo.pickerState() misbehaves inside Photoshop's ExtendScript engine (correct in Node). The report
 now carries "bits" (one 1/0/m per point) built in one plain loop, and the panel reads that.
+
+## 0022: Ask which card to make on an empty-space drop
+User request: dropping a free point on empty space asks which card to make (Rounded, Box, Diamond, Circle, Note;
+the dragged card's shape is pre-selected; Cancel makes none). The question is asked in the notifier before the
+history step starts, so cancelling leaves no undo step. The panel's test button and "PS:" line are removed now that
+the picker works.

@@ -1327,8 +1327,12 @@ LD.dropPoint = function (m, d) {
     if (LD.model.pointUsed(m, src, d.index)) return LD.dropConnectedPoint(m, d, target);
     if (!target) {
         if (LD.geo.inside(src.f, src.shape, d.x, d.y)) return; // dropped back on its own card
-        var sz = LD.geo.sizeFor(src.shape, LD.sizes[m.size]);
-        target = LD.newCard(m, src.shape, { x: Math.round(d.x - sz.w / 2), y: Math.round(d.y - sz.h / 2), w: sz.w, h: sz.h });
+        // which card? asked before the change started (LD.pendingShape), or now if this drop came another way
+        var shape = LD.pendingShape !== undefined ? LD.pendingShape : (function () { try { return LD.askShape(src.shape); } catch (e) { return src.shape; } })();
+        LD.pendingShape = undefined;
+        if (!shape) { LD.msg("No card made."); return; } // cancelled: the point just goes back
+        var sz = LD.geo.sizeFor(shape, LD.sizes[m.size]);
+        target = LD.newCard(m, shape, { x: Math.round(d.x - sz.w / 2), y: Math.round(d.y - sz.h / 2), w: sz.w, h: sz.h });
         var from = LD.geo.pointPos(src.f, src.shape, d.index);
         link = { from: src.id, to: target.id, arrow: 0, fromPort: d.index,
                  toPort: LD.geo.nearestPoint(target.f, target.shape, from.x, from.y, LD.geo.maskList(target.mask)) };
@@ -1342,6 +1346,30 @@ LD.dropPoint = function (m, d) {
     m.links.push(link);
     LD.syncPoints(m, src); LD.syncPoints(m, target); // the end point exists now (used points always do)
     LD.drawArrow(m, link);
+};
+
+// Ask which card to make when a free point is dropped on empty space. Returns a shape, or null (cancelled).
+// Tests set $.global.LD_TEST_SHAPE to answer without a window.
+LD.SHAPE_CHOICES = [["round", "Rounded"], ["rect", "Box"], ["diamond", "Diamond"], ["circle", "Circle"], ["note", "Note"]];
+LD.askShape = function (current) {
+    if ($.global.LD_TEST_SHAPE !== undefined) return $.global.LD_TEST_SHAPE;
+    var w = new Window("dialog", "New card"), pick = null, i;
+    w.orientation = "column"; w.alignChildren = "fill";
+    w.add("statictext", undefined, "What kind of card do you want to make here?");
+    var row = w.add("group"); row.orientation = "row";
+    function choose(shape) { return function () { pick = shape; w.close(1); }; }
+    for (i = 0; i < LD.SHAPE_CHOICES.length; i++) {
+        var c = LD.SHAPE_CHOICES[i], b = row.add("button", undefined, c[1], c[0] === current ? { name: "ok" } : undefined);
+        b.onClick = choose(c[0]);
+        if (c[0] === current) b.active = true;
+    }
+    var foot = w.add("group"); foot.alignment = "right";
+    foot.add("button", undefined, "Cancel", { name: "cancel" });
+    w.defaultElement = null;
+    for (i = 0; i < row.children.length; i++) if (LD.SHAPE_CHOICES[i][0] === current) w.defaultElement = row.children[i];
+    if (w.show() !== 1 && pick === null) return null;
+    if (pick === null) pick = current; // Enter on the pre-selected button
+    return pick;
 };
 
 // A connected point is the end of its arrow(s): dropped on another card the arrow end moves there (to the target's
@@ -1728,6 +1756,19 @@ LD.onEvent = function (eventName) {
             }
         }
         if (!dirty) { LD.log("v5 " + ev + " no change"); return; }
+        // A free point dropped on empty space: ask which card to make before the change starts, so cancelling
+        // leaves nothing in the undo history.
+        LD.pendingShape = undefined;
+        var selNow = []; try { selNow = LD.selectedIds(); } catch (eP) {}
+        for (i = 0; i < selNow.length; i++) {
+            var dp = LD.model.pointOfLayer(m, selNow[i]);
+            if (!dp || LD.model.pointUsed(m, dp.card, dp.index)) continue;
+            var drop = LD.pointDrop(dp.card, dp.index);
+            if (drop && !LD.geo.dropTarget(m.cards, dp.card.id, drop.x, drop.y) && !LD.geo.inside(dp.card.f, dp.card.shape, drop.x, drop.y)) {
+                LD.pendingShape = LD.askShape(dp.card.shape); // null = cancelled
+                break;
+            }
+        }
         var q = typeof LD_QUIET !== "undefined" ? LD_QUIET : undefined;
         LD_QUIET = true;
         $.global.LD_BUSY = false;

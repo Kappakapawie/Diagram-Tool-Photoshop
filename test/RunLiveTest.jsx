@@ -3,6 +3,7 @@
 // as Photoshop would, then writes test/out/live-log.txt and one PNG per resolution. Closes its documents.
 #target photoshop
 var LD_QUIET = true;
+$.global.LD_TEST_SHAPE = "round"; // answer "which card?" without a window
 //@include "../lib/LiveDiagram.jsxinc"
 
 (function () {
@@ -257,6 +258,7 @@ var LD_QUIET = true;
             var nCards = m.cards.length, spot = LD.geo.freeSpot(300, 900, 260, 150, LD.model.frames(m));
             dragPoint(LD.model.card(m, ids.note), 6, spot.x + 130, spot.y + 75);
             m = model(); var made = m.cards[m.cards.length - 1], l2 = linkOf(m, ids.note, made.id);
+            check(tag + "the new card has the chosen shape", made.shape === "round", made.shape);
             check(tag + "drop on empty space: new connected card", m.cards.length === nCards + 1 && l2 && l2.fromPort === 6, m.cards.length + " cards");
             // the chosen points survive a move and a shape change
             LD.layerById(ids.note).translate(new UnitValue(60, "px"), new UnitValue(20, "px"));
@@ -355,6 +357,7 @@ var LD_QUIET = true;
     }
     app.preferences.rulerUnits = oldRuler;
     LD.setNewPoints(oldNewPoints);
+    $.global.LD_TEST_SHAPE = undefined;
     log.push("");
     log.push(fails ? fails + " FAILED" : "ALL PASSED");
     var f = new File(outDir + "/live-log.txt"); f.encoding = "UTF-8"; f.open("w"); f.write(log.join("\n") + "\n"); f.close();
