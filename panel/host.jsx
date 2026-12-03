@@ -132,3 +132,5 @@ LDP.selectionKey = function () {
 };
 
 LDP.setPoint = function (i, on) { return LDP.call("setPoint", i, on); };
+
+LDP.tidy = function () { return LDP.call("tidy"); };

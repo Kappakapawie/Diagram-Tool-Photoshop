@@ -263,6 +263,14 @@ $.global.LD_TEST_SHAPE = "round"; // answer "which card?" without a window
             dragPoint(LD.model.card(m, ids.diamond), 6, top.x + 5, top.y + 8);
             m = model();
             check(tag + "connected again", linkOf(m, ids.diamond, ids.note) !== null);
+            // "which card?" answered with Cancel: no card, and the dragged point is back in its place
+            var cardsC = model().cards.length, spotC = LD.geo.freeSpot(300, 900, 260, 150, LD.model.frames(model()));
+            $.global.LD_TEST_SHAPE = null;
+            dragPoint(LD.model.card(model(), ids.note), 6, spotC.x + 130, spotC.y + 75);
+            $.global.LD_TEST_SHAPE = "round";
+            m = model();
+            check(tag + "cancel in 'which card?' makes no card", m.cards.length === cardsC);
+            check(tag + "after cancel the dragged point is back on its card", placed(LD.model.card(m, ids.note), 6));
             // empty-space drop
             var nCards = m.cards.length, spot = LD.geo.freeSpot(300, 900, 260, 150, LD.model.frames(m));
             dragPoint(LD.model.card(m, ids.note), 6, spot.x + 130, spot.y + 75);
@@ -292,6 +300,23 @@ $.global.LD_TEST_SHAPE = "round"; // answer "which card?" without a window
             for (var q = 0; q < 8; q++) if (c.pointIds[q] && LD.exists(c.pointIds[q])) n++;
             check(tag + "a new card gets all 8 points when all are blue", c.mask === "11111111" && n === 8, c.mask + ", " + n + " drawn; " + LD.lastMessage);
             LD.setNewPoints("00000010");
+        });
+
+        step(tag + "tidy", function () {
+            m = model();
+            var a = LD.model.card(m, ids.circle), b = null, k2;
+            for (k2 = 0; k2 < m.cards.length; k2++) if (m.cards[k2].id !== a.id && !LD.model.linked(m, a.id, m.cards[k2].id)) { b = m.cards[k2]; break; }
+            // put b just right of a, 30 px lower, and connect a's right point to b's left point
+            var bf = LD.frameOf(b.shapeId);
+            LD.layerById(b.id).translate(new UnitValue(a.f.x + a.f.w + 140 - bf.x, "px"), new UnitValue(a.f.y + 30 - bf.y, "px"));
+            LD.onEvent("move");
+            m = model(); a = LD.model.card(m, a.id); b = LD.model.card(m, b.id);
+            var t = { from: a.id, to: b.id, arrow: 0, fromPort: 4, toPort: 3 };
+            LD.run("test link", function (mm) { mm.links.push(t); LD.syncPoints(mm, LD.model.card(mm, a.id)); LD.syncPoints(mm, LD.model.card(mm, b.id)); LD.drawArrow(mm, t); }, { needDiagram: true });
+            check(tag + "tidy runs", LD.tidy() === true, LD.lastMessage);
+            m = model(); a = LD.model.card(m, a.id); b = LD.model.card(m, b.id);
+            var pa = LD.geo.pointPos(a.f, a.shape, 4), pb = LD.geo.pointPos(b.f, b.shape, 3);
+            check(tag + "tidy lines up the connected points", Math.abs(pa.y - pb.y) < 2, pa.y + " vs " + pb.y);
         });
 
         step(tag + "global text", function () {

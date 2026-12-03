@@ -29,6 +29,7 @@ LD.cfg = {
     text: "#1b2733", bodyText: "#3d4b59",
     line: "#2b3a4a", lineWidth: 3, arrowGap: 6,
     minLeg: 24,
+    tidyMaxShift: 120,                // px, the most Tidy moves a card to line up its arrow
     dotRadius: 7,                     // px, connection point (drag it onto a card to connect)
     newPoints: "00000010",            // points new cards get: bottom only (see LD.geo.GRID for the order)                       // px, shortest straight piece of an elbow arrow (room for the head)
     direction: "R"                    // default for new diagrams: R = children to the right, D = below
@@ -314,6 +315,52 @@ LD.geo.nearOwnPoint = function (f, shape, x, y, scale, radius) {
     return best;
 };
 
+// Tidy: small moves that line up connected points, so arrows become straight. cards: [{id, shape, f, scale}],
+// links: [{from, to, fromPort, toPort}]. Cards are visited from the start of each chain outwards; each card moves at
+// most once, by at most `maxShift`, and never onto another card. Returns [{id, dx, dy}].
+LD.geo.tidyMoves = function (cards, links, maxShift) {
+    var byId = {}, i, k, moves = [], moved = {}, hasIn = {}, order = [], seen = {};
+    for (i = 0; i < cards.length; i++) byId[cards[i].id] = { id: cards[i].id, shape: cards[i].shape, scale: cards[i].scale || 1,
+        f: { x: cards[i].f.x, y: cards[i].f.y, w: cards[i].f.w, h: cards[i].f.h } };
+    for (k = 0; k < links.length; k++) hasIn[links[k].to] = true;
+    // breadth first from cards nobody points to (then from whatever is left, e.g. loops)
+    var queue = [];
+    for (i = 0; i < cards.length; i++) if (!hasIn[cards[i].id]) queue.push(cards[i].id);
+    for (i = 0; i < cards.length; i++) queue.push(cards[i].id);
+    while (queue.length) {
+        var id = queue.shift();
+        if (seen[id]) continue;
+        seen[id] = true; order.push(id);
+        for (k = 0; k < links.length; k++) if (links[k].from === id && !seen[links[k].to]) queue.push(links[k].to);
+    }
+    function pos(c, port, other) {
+        if (port >= 0) return { p: LD.geo.pointPos(c.f, c.shape, port, Math.round(LD.cfg.radius * c.scale)), g: LD.geo.GRID[port] };
+        var cx = c.f.x + c.f.w / 2, cy = c.f.y + c.f.h / 2, ox = other.f.x + other.f.w / 2, oy = other.f.y + other.f.h / 2;
+        return { p: { x: cx, y: cy }, g: Math.abs(ox - cx) >= Math.abs(oy - cy) ? [1, 0] : [0, 1] };
+    }
+    for (i = 0; i < order.length; i++) {
+        for (k = 0; k < links.length; k++) {
+            var l = links[k];
+            if (l.from !== order[i]) continue;
+            var a = byId[l.from], b = byId[l.to];
+            if (!a || !b || moved[b.id]) continue;
+            var A = pos(a, l.fromPort, b), B = pos(b, l.toPort, a);
+            // flow axis: horizontal if the start point leaves sideways (or, for corners, if the cards sit side by side)
+            var ga = A.g, horizontal = ga[1] === 0 ? true : ga[0] === 0 ? false :
+                Math.abs((b.f.x + b.f.w / 2) - (a.f.x + a.f.w / 2)) >= Math.abs((b.f.y + b.f.h / 2) - (a.f.y + a.f.h / 2));
+            var dx = horizontal ? 0 : Math.round(A.p.x - B.p.x), dy = horizontal ? Math.round(A.p.y - B.p.y) : 0;
+            if (!dx && !dy) { moved[b.id] = true; continue; }
+            if (Math.abs(dx) > maxShift || Math.abs(dy) > maxShift) continue;
+            var nf = { x: b.f.x + dx, y: b.f.y + dy, w: b.f.w, h: b.f.h }, clash = false;
+            for (var c in byId) if (byId.hasOwnProperty(c) && byId[c] !== b && LD.geo.overlaps(nf, byId[c].f, 4)) clash = true;
+            if (clash) continue;
+            b.f = nf; moved[b.id] = true;
+            moves.push({ id: b.id, dx: dx, dy: dy });
+        }
+    }
+    return moves;
+};
+
 // Point masks are 8-character strings of 0/1 (index order above). "00000010" = bottom only.
 LD.geo.maskList = function (mask) {
     var out = [];
@@ -357,6 +404,9 @@ LD.geo.pickerState = function (masks) {
 LD.geo.routePoints = function (fa, sa, ia, fb, sb, ib, others, ra, rb) {
     var L = LD.cfg.minLeg, g = LD.cfg.arrowGap;
     var P = LD.geo.pointPos(fa, sa, ia, ra), Q = LD.geo.pointPos(fb, sb, ib, rb);
+    // within 2 px counts as lined up (points can sit on half pixels, cards only move by whole ones): draw it straight
+    if (Math.abs(P.y - Q.y) < 2) Q = { x: Q.x, y: P.y };
+    if (Math.abs(P.x - Q.x) < 2) Q = { x: P.x, y: Q.y };
     var ga = LD.geo.GRID[ia], gb = LD.geo.GRID[ib];
     function dirs(gr) { return gr[0] && gr[1] ? [[gr[0], 0], [0, gr[1]]] : [[gr[0], gr[1]]]; }
     var best = null, bestKey = null, da = dirs(ga), db = dirs(gb), i, j;
@@ -1299,6 +1349,8 @@ LD.sync = function (m, all) {
     LD.changedCards = [];
     var drops = [], selPoint = null, sel = (LD.ctx && LD.ctx.sel) || [];
     for (i = 0; i < sel.length && !selPoint; i++) selPoint = LD.model.pointOfLayer(m, sel[i]); // the point the Move tool dragged
+    if (!selPoint && LD.pendingDrop) { var pc = LD.model.card(m, LD.pendingDrop.card); if (pc) selPoint = { card: pc, index: LD.pendingDrop.index }; }
+    LD.pendingDrop = undefined;
     var selCards = {};
     for (i = 0; i < sel.length; i++) { var sc = LD.model.cardOfLayer(m, sel[i]); if (sc) selCards[sc.id] = true; }
     for (i = 0; i < m.cards.length; i++) {
@@ -1713,6 +1765,27 @@ LD.exportPng = function (file) {
     return true;
 };
 
+// Tidy: line up connected points with small card moves so arrows become straight (one undo step).
+LD.tidy = function () {
+    var count = 0;
+    var ok = LD.run("Tidy Diagram", function (m) {
+        LD.sync(m, false); // start from where the cards really are
+        var moves = LD.geo.tidyMoves(m.cards, m.links, Math.round(LD.cfg.tidyMaxShift));
+        for (var i = 0; i < moves.length; i++) {
+            var c = LD.model.card(m, moves[i].id);
+            if (!c) continue;
+            LD.layerById(c.id).translate(new UnitValue(moves[i].dx, "px"), new UnitValue(moves[i].dy, "px"));
+            c.f = LD.frameOf(c.shapeId) || { x: c.f.x + moves[i].dx, y: c.f.y + moves[i].dy, w: c.f.w, h: c.f.h };
+            LD.syncPoints(m, c);
+            count++;
+        }
+        for (i = 0; i < m.links.length; i++) LD.drawArrow(m, m.links[i]);
+        LD.touchDots(m);
+    }, { needDiagram: true });
+    if (ok) LD.msg(count ? "Tidied: moved " + count + " card" + (count === 1 ? "" : "s") + " to straighten their arrows." : "Already tidy: nothing to line up (or the gaps are too big to fix by a small move).");
+    return ok;
+};
+
 LD.fixArrows = function () {
     return LD.run("Fix Arrows", function (m) { LD.sync(m, true); }, { needDiagram: true });
 };
@@ -1793,6 +1866,7 @@ LD.onEvent = function (eventName) {
             var drop = LD.pointDrop(dp.card, dp.index);
             if (drop && !LD.geo.dropTarget(m.cards, dp.card.id, drop.x, drop.y) && !LD.geo.inside(dp.card.f, dp.card.shape, drop.x, drop.y) &&
                 LD.geo.nearOwnPoint(dp.card.f, dp.card.shape, drop.x, drop.y, dp.card.scale, Math.round(LD.cfg.radius * (dp.card.scale || 1))) < 0) {
+                LD.pendingDrop = { card: dp.card.id, index: dp.index }; // the window can change the selection: remember the point
                 LD.pendingShape = LD.askShape(dp.card.shape); // null = cancelled
                 break;
             }
