@@ -126,3 +126,9 @@ the picker works.
 A connected point dropped within about three point widths of another point position of its own card moves the
 arrow end(s) there (the point is created; the old one stays only if switched on). A free point dropped there just
 goes back, without the "which card?" question.
+
+## 0024: Tidy straightens arrows by small card moves; Cancel keeps the dragged point
+Tidy keeps every chosen point and moves receiving cards (breadth first from chain starts) by at most
+tidyMaxShift (120 px), never onto another card, so connected points line up; offsets under 2 px are drawn
+straight. The "which card?" window could drop the selection, so the dragged point was not put back after Cancel;
+the notifier now remembers the dragged point before asking.

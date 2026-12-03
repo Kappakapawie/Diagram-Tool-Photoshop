@@ -61,4 +61,4 @@
   arrows start from and attach to them (drop nearest); one global headline/text size and font re-flows all cards; the
   panel drops "Children go", renames "Arrows follow" to "Keep arrows attached", and has Export (clean PNG) next to
   a Show points switch.
-- Status: active
+- Status: done (verified by the user in Photoshop; Tidy and drag refinements added)

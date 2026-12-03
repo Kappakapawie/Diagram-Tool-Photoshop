@@ -2,6 +2,17 @@
 
 Newest at the top.
 
+## 2026-12-03
+- Done: spec 005 finished (chosen points with a 3x3 picker, global text with installed fonts, Toggle points);
+  panel simplified (no Build/Export); picker squares as toggle buttons that mirror the selected card (bit-string
+  report, selection polling, app-wide new-card points, cross-engine busy flag); dragging points: connect, move an
+  arrow end to another card or another point of the same card, disconnect on empty space, "which card?" window
+  for new cards (Cancel keeps the point); Tidy button straightens arrows. Node tests: 243.
+- Next: user runs test/RunLiveTest.jsx once on this version; open problem: arrows sometimes shown late after a
+  group move (BACKLOG); later: section frames (spec 003, parked), Tidy/auto-layout of whole diagrams, text import.
+- Blockers: agent skills not installed in .claude/skills/ (cloud safety check).
+- Spec status: 001 done except ticket 06 (display problem); 002 done; 003 parked; 004 done; 005 done.
+
 ## 2026-12-01 (live diagrams)
 - Done: bootstrap (CLAUDE.md, skill config, doc stubs); grill -> goals G1-G3, milestones M1/M2; switched design to
   ExtendScript + notifiers (no Creative Cloud, decision 0005); spec 001 + 7 tickets; built the 11 "Diagram - *"
