@@ -138,3 +138,8 @@ Renamed "New card style" to "Card style": with cards selected a swatch or size r
 texts, points redrawn in the new colour and size, arrows re-routed); with nothing selected it sets the style for
 new cards. The panel shows the selected cards' style. Themes doubled to 10 (Mint, Rose, Slate, Sunset, Forest);
 a Node test keeps the panel swatches equal to the core themes. Arrows keep their own colour (0010-era choice).
+
+## 0026: Several arrows between the same two cards
+User: two cards sometimes need more than one arrow (there and back, or from different points). Dropping a point on
+a card always adds an arrow unless an exact copy exists (same direction, start and end point). A connected point
+dropped on the card its arrow already goes to now keeps the arrow (it used to delete it as a would-be loop).

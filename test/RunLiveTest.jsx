@@ -241,6 +241,17 @@ $.global.LD_TEST_SHAPE = "round"; // answer "which card?" without a window
             check(tag + "arrow ends at the switched-on point nearest the drop", l && l.toPort === 1);
             check(tag + "the dragged point jumps back", placed(LD.model.card(m, ids.diamond), 6));
             check(tag + "arrow is drawn", l && LD.exists(l.arrow));
+            // a second arrow between the same two cards (from another point) is allowed; an exact copy is not
+            LD.selectIds([ids.diamond]); LD.setPoint(4, true);
+            var nLinks = model().links.length;
+            dragPoint(LD.model.card(model(), ids.diamond), 4, top.x + 5, top.y + 8);
+            check(tag + "two arrows between the same cards are allowed", model().links.length === nLinks + 1, model().links.length + " links");
+            dragPoint(LD.model.card(model(), ids.diamond), 4, top.x + 5, top.y + 8);
+            check(tag + "an exact copy of an arrow is refused", model().links.length === nLinks + 1 && /already/.test(LD.lastMessage), LD.lastMessage);
+            var sp2 = LD.geo.freeSpot(1500, 900, 80, 80, LD.model.frames(model()));
+            dragPoint(LD.model.card(model(), ids.diamond), 4, sp2.x + 40, sp2.y + 40); // connected point to empty space: removes that arrow again
+            LD.selectIds([ids.diamond]); LD.setPoint(4, false);
+            check(tag + "extra arrow removed again", model().links.length === nLinks);
             // switching off a used point keeps it
             LD.selectIds([ids.diamond]); LD.togglePoint(6);
             m = model();
