@@ -72,6 +72,8 @@ and edit the file without the scripts.
 switch more on with the panel's point picker. Drag a point with the Move tool (Auto-Select on) onto another card:
 the arrow starts at that point and ends at the target's switched-on point nearest your drop. Drop it on empty space:
 a new connected card appears there. The point jumps back afterwards. Points used by an arrow can't be switched off.
+A point that already has an arrow is that arrow's end: drag it onto another card to move the arrow there,
+or onto empty space to disconnect it.
 
 **Add / change:** with cards selected, the Add Card scripts and buttons change those cards into the new shape instead of adding one.
 

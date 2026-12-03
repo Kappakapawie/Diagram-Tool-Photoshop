@@ -14,3 +14,4 @@ at the chosen points, right-angled, avoiding cards; kept through moves, resizes 
 
 ## Comments
 - 2026-12-01: Built (routes with detours, reversals and end-jogs avoided); Node tests pass; Photoshop checks in RunLiveTest; needs the manual drag check.
+- 2026-12-03: User: dragging a connected point moves its arrow end to another card, or disconnects it on empty space (no new card). Built; scenarios in RunLiveTest (decision 0017).

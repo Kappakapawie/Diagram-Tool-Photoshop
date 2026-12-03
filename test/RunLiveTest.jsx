@@ -228,6 +228,27 @@ var LD_QUIET = true;
             LD.selectIds([ids.diamond]); LD.togglePoint(6);
             m = model();
             check(tag + "a used point can't be switched off", LD.exists(LD.model.card(m, ids.diamond).pointIds[6]) && /kept/.test(LD.lastMessage), LD.lastMessage);
+            // a connected point is the end of the arrow: drop it on another card -> the arrow moves there
+            var circle = LD.model.card(model(), ids.circle), links1 = model().links.length;
+            dragPoint(LD.model.card(model(), ids.note), 1, circle.f.x + circle.f.w / 2, circle.f.y + 10);
+            m = model();
+            var moved = linkOf(m, ids.diamond, ids.circle);
+            check(tag + "dragging a connected point onto another card moves the arrow there", moved !== null && linkOf(m, ids.diamond, ids.note) === null && m.links.length === links1, moved ? moved.fromPort + " -> " + moved.toPort : "no moved link");
+            check(tag + "no new card when a connected point is dropped", model().cards.length === m.cards.length);
+            // and back onto the note, so the steps below still have diamond -> note
+            dragPoint(LD.model.card(model(), ids.circle), moved.toPort, top.x + 5, top.y + 8);
+            m = model();
+            check(tag + "moved back", linkOf(m, ids.diamond, ids.note) !== null);
+            // drop a connected point on empty space -> disconnected
+            var spot0 = LD.geo.freeSpot(1500, 150, 100, 100, LD.model.frames(m)), cardsBefore = m.cards.length, linksBefore = m.links.length;
+            var lnk = linkOf(m, ids.diamond, ids.note);
+            dragPoint(LD.model.card(m, ids.note), lnk.toPort, spot0.x + 50, spot0.y + 50);
+            m = model();
+            check(tag + "dropping a connected point on empty space disconnects it", linkOf(m, ids.diamond, ids.note) === null && m.links.length === linksBefore - 1 && m.cards.length === cardsBefore);
+            // reconnect for the steps below
+            dragPoint(LD.model.card(m, ids.diamond), 6, top.x + 5, top.y + 8);
+            m = model();
+            check(tag + "connected again", linkOf(m, ids.diamond, ids.note) !== null);
             // empty-space drop
             var nCards = m.cards.length, spot = LD.geo.freeSpot(300, 900, 260, 150, LD.model.frames(m));
             dragPoint(LD.model.card(m, ids.note), 6, spot.x + 130, spot.y + 75);

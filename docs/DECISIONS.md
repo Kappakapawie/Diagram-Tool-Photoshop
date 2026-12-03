@@ -86,3 +86,8 @@ Corrects 0013/0014 after the user's explanation: with nothing selected, blue squ
 gets, for all documents, the panel and the keyboard scripts (stored in Photoshop's persistent custom options; it was
 per document and per script engine, so new cards sometimes got only the default). With a card selected, blue = it
 has a point there; a dot inside a square appears only when an arrow is connected to that point (locked).
+
+## 0017: A connected point is the end of its arrow
+User request: dragging a connected point must not make a new card. Dropped on another card, the arrow end moves
+there (target's switched-on point nearest the drop); dropped on empty space, the arrow is disconnected (deleted);
+dropped on its own card, nothing changes. Unconnected points keep connect / new-card behaviour (0011, 0012).

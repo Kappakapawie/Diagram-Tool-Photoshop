@@ -1312,6 +1312,7 @@ LD.sync = function (m, all) {
 // point if it has none switched on), or a new connected card there. The dragged point goes back afterwards.
 LD.dropPoint = function (m, d) {
     var src = d.card, target = LD.geo.dropTarget(m.cards, src.id, d.x, d.y), link;
+    if (LD.model.pointUsed(m, src, d.index)) return LD.dropConnectedPoint(m, d, target);
     if (!target) {
         if (LD.geo.inside(src.f, src.shape, d.x, d.y)) return; // dropped back on its own card
         var sz = LD.geo.sizeFor(src.shape, LD.sizes[m.size]);
@@ -1329,6 +1330,31 @@ LD.dropPoint = function (m, d) {
     m.links.push(link);
     LD.syncPoints(m, src); LD.syncPoints(m, target); // the end point exists now (used points always do)
     LD.drawArrow(m, link);
+};
+
+// A connected point is the end of its arrow(s): dropped on another card the arrow end moves there (to the target's
+// switched-on point nearest the drop); dropped on empty space the arrow is disconnected (deleted); dropped back on
+// its own card nothing changes. The other end of each arrow stays where it is.
+LD.dropConnectedPoint = function (m, d, target) {
+    var src = d.card, i, l, moved = 0, removed = 0, keep = [];
+    if (!target && LD.geo.inside(src.f, src.shape, d.x, d.y)) return;
+    var toPort = target ? LD.geo.nearestPoint(target.f, target.shape, d.x, d.y, LD.geo.maskList(target.mask)) : -1;
+    for (i = 0; i < m.links.length; i++) {
+        l = m.links[i];
+        var isFrom = l.from === src.id && l.fromPort === d.index, isTo = l.to === src.id && l.toPort === d.index;
+        if (!isFrom && !isTo) { keep.push(l); continue; }
+        var other = isFrom ? l.to : l.from;
+        if (!target || other === target.id) { LD.deleteId(l.arrow); removed++; continue; } // disconnected (or would loop)
+        if (isFrom) { l.from = target.id; l.fromPort = toPort; } else { l.to = target.id; l.toPort = toPort; }
+        keep.push(l); moved++;
+    }
+    m.links = keep;
+    for (i = 0; i < m.links.length; i++) if (m.links[i].from === target_id(target) || m.links[i].to === target_id(target)) LD.drawArrow(m, m.links[i]);
+    LD.syncPoints(m, src); // the point is unlocked now (and removed if it is grey)
+    if (target) LD.syncPoints(m, target);
+    LD.msg(moved ? "Moved " + moved + " arrow" + (moved === 1 ? "" : "s") + " to the other card." + (removed ? " Removed " + removed + "." : "")
+                 : "Disconnected " + removed + " arrow" + (removed === 1 ? "" : "s") + ".");
+    function target_id(t) { return t ? t.id : -1; }
 };
 
 // Rebuild a card in another shape, keeping texts, links, style and centre.
