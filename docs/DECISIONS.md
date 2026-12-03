@@ -98,3 +98,8 @@ selections on the user's machine (Photoshop's select notification didn't arrive)
 setting. Now the panel polls a cheap selection fingerprint (~1 s) and refreshes on change; a selected card's picker
 state is read from its point layers (plus points arrows use), and a point deleted by hand switches off instead of
 being recreated (replaces the auto-create part of 0014).
+
+## 0019: Picker squares are toggle buttons
+User: a square must behave like a toggle button you can see. A click flips it at once and the panel sends the exact
+state (LD.setPoint(i, on)) instead of "toggle"; refreshes that started before the click are ignored; if Photoshop
+can't do it (locked, drawing failed) the next refresh shows the real state and the status line says why.

@@ -55,7 +55,7 @@ LDP.check = function () {
 
 // Runs a core action without pop-ups and returns "OK|text", "MSG|text" (the action said why it didn't run)
 // or "ERR|text".
-LDP.call = function (action, arg) {
+LDP.call = function (action, arg, arg2) {
     var r = LDP.ensure();
     if (r && r.indexOf("ERR|") === 0) return r;
     var LD = $.global.LD;
@@ -63,7 +63,7 @@ LDP.call = function (action, arg) {
     $.global.LD_QUIET = true;
     LD.lastMessage = "";
     var ok = false;
-    try { ok = LD[action](arg); } catch (e) { return "ERR|" + e + (e.line ? " (line " + e.line + ")" : ""); }
+    try { ok = LD[action](arg, arg2); } catch (e) { return "ERR|" + e + (e.line ? " (line " + e.line + ")" : ""); }
     // timing of every step, to find the one that makes Photoshop wait (printer pop-up)
     var slow = LD.slowMarks ? LD.slowMarks(400) : [];
     try { var f = new File(LDP.root + "/timing.txt"); f.open("w"); f.write(action + ": " + LD.timing() + "\n"); f.close(); } catch (eT) {}
@@ -130,3 +130,5 @@ LDP.selectionKey = function () {
     if (!LDP.loaded()) return "OK|";
     try { return "OK|" + $.global.LD.selectionKey(); } catch (e) { return "OK|"; }
 };
+
+LDP.setPoint = function (i, on) { return LDP.call("setPoint", i, on); };

@@ -1507,6 +1507,42 @@ LD.touchDots = function (m) {
     try { var g = LD.layerById(m.dotsSet), v = g.visible; g.visible = !v; g.visible = v; } catch (e) {}
 };
 
+// Picker square i was switched to `on` (true/false) in the panel: make exactly that so, for the selected cards, or
+// with nothing selected for new cards. Points arrows use stay (reported).
+LD.setPoint = function (i, on) {
+    i = Math.max(0, Math.min(7, Math.round(i))); on = on === true || on === "true" || on === 1;
+    var setNew = function () {
+        var next = LD.geo.maskSet(LD.newPoints(), i, on);
+        LD.setNewPoints(next);
+        var back = LD.newPoints();
+        LD.log("new-card point " + i + " -> " + (on ? "on" : "off") + " (stored: " + back + ")");
+        return "New cards get: " + LD.pointNames(back) + "." + (back !== next ? " PROBLEM: the setting could not be stored." : "");
+    };
+    if (!app.documents.length || !LD.hasDiagram()) { LD.msg(setNew()); return true; }
+    var text = "", ok2 = true;
+    var ok = LD.run("Connection Point", function (m, ctx) {
+        var sel = LD.selectedCards(m, ctx.sel), k, locked = 0;
+        if (!sel.length) { text = setNew(); return; }
+        LD.pointProblems = [];
+        for (k = 0; k < sel.length; k++) {
+            var c = sel[k];
+            c.mask = LD.maskFromCanvas(m, c);
+            if (!on && LD.model.pointUsed(m, c, i)) { locked++; continue; }
+            c.mask = LD.geo.maskSet(c.mask, i, on);
+            LD.syncPoints(m, c);
+        }
+        LD.touchDots(m);
+        var name = LD.POINT_NAMES[i];
+        if (locked === sel.length) { ok2 = false; text = "The " + name + " point is connected, so it's locked. Disconnect it first (drag it to empty space)."; return; }
+        text = (on ? "Added" : "Removed") + " the " + name + " point" + (sel.length > 1 ? " on " + (sel.length - locked) + " cards" : "") + "." +
+               (locked ? " Kept on " + locked + " card" + (locked === 1 ? "" : "s") + " (connected)." : "") +
+               (LD.pointProblems.length ? " PROBLEM drawing " + LD.pointProblems.join("; ") : "");
+        if (LD.pointProblems.length) ok2 = false;
+    }, { needDiagram: true });
+    LD.msg(text);
+    return ok && ok2;
+};
+
 LD.POINT_NAMES = ["top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"];
 LD.pointNames = function (mask) {
     var l = LD.geo.maskList(mask), out = [];

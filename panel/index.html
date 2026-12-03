@@ -129,6 +129,7 @@
   var state = { dir: "R", theme: "Light", size: "M", follow: false, dots: true, doc: false, diagram: false,
                 hf: "Arial-BoldMT", hs: "20", bf: "ArialMT", bs: "13", sel: 0, pts: [], use: [] };
   var fontsLoaded = false;
+  var clickSeq = 0; // refreshes started before the latest picker click must not undo it
   var LABELS = ["Top-left point", "Top point", "Top-right point", "Left point", "Right point", "Bottom-left point", "Bottom point", "Bottom-right point"];
   var busyNow = false;
   var statusEl = document.getElementById("status"), slowEl = document.getElementById("slow");
@@ -207,12 +208,13 @@
     });
   }
   function refresh(done) {
+    var seq = clickSeq;
     host("LDP.state()", function (r) {
       var p = split(r);
       if (p.kind === "OK") parse(p.text);
       host("LDP.points()", function (r2) {
         var p2 = split(r2);
-        if (p2.kind === "OK") parse(p2.text);
+        if (p2.kind === "OK" && seq === clickSeq) parse(p2.text); // stale: a click happened meanwhile
         paint();
         if (done) done(r);
       });
@@ -263,10 +265,12 @@
     var b = e.target.closest("button[data-pt]");
     if (!b) return;
     if (b.classList.contains("used")) { show("This point is connected, so it's locked. Disconnect it first (delete the arrow's layer).", ""); return; }
-    var k = +b.dataset.pt, was = state.pts[k];
-    state.pts[k] = was === "on" ? "off" : "on"; // show the new colour at once; the refresh after the action confirms it
+    // A square is a toggle button: the click flips it at once and Photoshop is told exactly that state.
+    var k = +b.dataset.pt, on = state.pts[k] !== "on";
+    state.pts[k] = on ? "on" : "off";
+    clickSeq++;
     paint();
-    run("LDP.togglePoint(" + k + ")");
+    run("LDP.setPoint(" + k + "," + on + ")");
   };
   function applyText() {
     var hf = document.getElementById("hf").value, hs = document.getElementById("hs").value,

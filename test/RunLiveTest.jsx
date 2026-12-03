@@ -213,6 +213,9 @@ var LD_QUIET = true;
             LD.selectIds([ids.note]);
             LD.togglePoint(4);
             m = model();
+            LD.selectIds([ids.note]);
+            check(tag + "setPoint on/off (toggle button from the panel)", LD.setPoint(0, true) === true && LD.exists(LD.model.card(model(), ids.note).pointIds[0]) &&
+                  LD.setPoint(0, false) === true && !LD.model.card(model(), ids.note).pointIds[0], LD.lastMessage);
             check(tag + "picker switches it off again", LD.model.card(m, ids.note).mask.charAt(4) === "0" && !LD.model.card(m, ids.note).pointIds[4]);
             LD.selectIds([ids.note]); LD.togglePoint(1); // the note gets a top point too
             // drag the diamond's bottom point near the note's top point
