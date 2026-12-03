@@ -35,10 +35,7 @@
   .swatch.on { border-color: var(--btn-on); }
   .picker { display: grid; grid-template-columns: repeat(3, 22px); gap: 3px; }
   .picker button { width: 22px; height: 22px; border: 0; border-radius: 3px; background: var(--btn); cursor: pointer; padding: 0; position: relative; }
-  .picker button:hover:not(:disabled) { background: var(--btn-hover); }
-  .picker button.on, .picker button.on:hover:not(:disabled) { background: var(--btn-on); }
-  .picker button.on:hover:not(:disabled) { filter: brightness(1.15); }
-  .picker button.mixed { background: linear-gradient(135deg, var(--btn-on) 50%, var(--btn) 50%); }
+  .picker button:hover:not(:disabled) { filter: brightness(1.2); }
   .picker button .dot { position: absolute; left: 7px; top: 7px; width: 8px; height: 8px; border-radius: 50%; background: #fff; display: none; }
   .picker button.used .dot { display: block; }
   .picker button.used { cursor: not-allowed; }
@@ -185,14 +182,15 @@
     for (i = 0; i < b.length; i++) b[i].classList.toggle("on", b[i].dataset.theme === state.theme);
     document.getElementById("follow").classList.toggle("on", state.follow);
 
+    // The squares own their colour (like a toggle button); paint only adds the "connected" dot and tooltips.
     b = document.querySelectorAll("#picker button[data-pt]");
     for (i = 0; i < b.length; i++) {
-      var k = +b[i].dataset.pt, st = state.pts[k] || "off", ex = (state.ex || [])[k];
+      var k = +b[i].dataset.pt, locked = !!(state.sel && state.use[k] === "1");
       if (!b[i].firstChild) b[i].innerHTML = '<span class="dot"></span>';
-      var cls = st === "on" ? "on" : st === "mixed" ? "mixed" : "";
-      if (state.sel && state.use[k] === "1") cls += " used"; // dot = an arrow is connected there (locked)
-      b[i].className = cls;
-      b[i].title = LABELS[k] + (state.use[k] === "1" && state.sel ? " - connected, so it's locked (delete the arrow's layer to unlock)" : st === "on" ? (state.sel ? " - click to remove" : " - new cards get it (click: they don't)") : (state.sel ? " - click to add" : " - new cards don't get it (click: they do)"));
+      b[i].classList.toggle("used", locked);
+      var isOn = b[i].dataset.on === "1";
+      b[i].title = LABELS[k] + (locked ? " - connected, so it's locked (disconnect it first)" :
+                   isOn ? (state.sel ? " - click to remove" : " - new cards get it (click: they don't)") : (state.sel ? " - click to add" : " - new cards don't get it (click: they do)"));
     }
     document.getElementById("pointshead").textContent = state.sel ? "Points \u00b7 selected card" + (state.sel === 1 ? "" : "s (" + state.sel + ")") : "Points \u00b7 new cards";
     document.getElementById("pickhint").textContent = state.sel ? "For the " + state.sel + " selected card" + (state.sel === 1 ? "" : "s") + "." : "For new cards. Select cards to change theirs.";
@@ -214,6 +212,18 @@
       else state[k] = v;
     });
   }
+  // A picker square is a toggle button: it stores its own state and colour, exactly like a plain button.
+  var BLUE = "#2d8ceb", GREY = "#454545";
+  function setSquare(btn, on, mixed) {
+    btn.dataset.on = on ? "1" : "0";
+    btn.style.background = mixed ? "linear-gradient(135deg," + BLUE + " 50%," + GREY + " 50%)" : on ? BLUE : GREY;
+  }
+  // Load the squares from Photoshop: only when the selection (or document) changed, never after our own clicks.
+  var pickerFor = null, forcePicker = true, lastSel = null;
+  function applyPicker() {
+    var b = document.querySelectorAll("#picker button[data-pt]");
+    for (var i = 0; i < b.length; i++) { var st = state.pts[+b[i].dataset.pt]; setSquare(b[i], st === "on", st === "mixed"); }
+  }
   function refresh(done) {
     var seq = clickSeq;
     host("LDP.state()", function (r) {
@@ -221,7 +231,10 @@
       if (p.kind === "OK") parse(p.text);
       host("LDP.points()", function (r2) {
         var p2 = split(r2);
-        if (p2.kind === "OK" && seq === clickSeq) parse(p2.text); // stale: a click happened meanwhile
+        if (p2.kind === "OK" && seq === clickSeq) {
+          parse(p2.text);
+          if (forcePicker || pickerFor !== lastSel) { applyPicker(); pickerFor = lastSel; forcePicker = false; }
+        }
         // what Photoshop reported, for troubleshooting the picker
         document.getElementById("pickdebug").textContent = "PS: " + (p2.kind === "OK" ? p2.text.replace(/;ex=.*$/, "").replace(/on/g, "1").replace(/off/g, "0").replace(/mixed/g, "m").replace(/,/g, "") : r2) + (seq === clickSeq ? "" : " (old, ignored)");
         paint();
@@ -279,13 +292,18 @@
   document.getElementById("picker").onclick = function (e) {
     var b = e.target.closest("button[data-pt]");
     if (!b) return;
-    if (b.classList.contains("used")) { show("This point is connected, so it's locked. Disconnect it first (delete the arrow's layer).", ""); return; }
-    // A square is a toggle button: the click flips it at once and Photoshop is told exactly that state.
-    var k = +b.dataset.pt, on = state.pts[k] !== "on";
-    state.pts[k] = on ? "on" : "off";
+    if (b.classList.contains("used")) { show("This point is connected, so it's locked. Disconnect it first (drag it to empty space).", ""); return; }
+    if (busyNow) return;
+    // Toggle button: flip this square's own state and colour, then tell Photoshop exactly that state.
+    var k = +b.dataset.pt, on = b.dataset.on !== "1";
+    setSquare(b, on);
     clickSeq++;
-    paint();
-    run("LDP.setPoint(" + k + "," + on + ")");
+    busy(true);
+    host("LDP.setPoint(" + k + "," + on + ")", function (r) {
+      busy(false); report(r);
+      if (split(r).kind !== "OK") setSquare(b, !on); // Photoshop couldn't do it: back, and the status says why
+      refresh();
+    });
   };
   function applyText() {
     var hf = document.getElementById("hf").value, hs = document.getElementById("hs").value,
@@ -324,17 +342,16 @@
     });
     // Watch the selection ourselves (Photoshop's select notification doesn't reach the panel everywhere):
     // ask for a cheap fingerprint about once a second and refresh the picker only when it changes.
-    var lastSel = null;
     setInterval(function () {
       if (busyNow || document.hidden) return;
       host("LDP.selectionKey()", function (r) {
         var key = split(r).text;
-        if (lastSel !== null && key !== lastSel && !busyNow) refresh();
-        lastSel = key;
+        if (lastSel === null) { lastSel = key; if (pickerFor === null) pickerFor = key; return; } // first look: the squares already show this selection
+        if (key !== lastSel && !busyNow) { lastSel = key; refresh(); } else lastSel = key;
       });
     }, 900);
     // keep the switches in step with the active document
-    try { cep.addEventListener("documentAfterActivate", function () { if (!busyNow) refresh(); }); } catch (e) {}
+    try { cep.addEventListener("documentAfterActivate", function () { forcePicker = true; if (!busyNow) refresh(); }); } catch (e) {}
     // and the point picker with everything that changes on the canvas: ask Photoshop to tell the panel about
     // select, move, transform, make and delete. The automatic arrow update runs right after such an event, so the
     // panel waits a moment before it asks for the new state.

@@ -103,3 +103,10 @@ being recreated (replaces the auto-create part of 0014).
 User: a square must behave like a toggle button you can see. A click flips it at once and the panel sends the exact
 state (LD.setPoint(i, on)) instead of "toggle"; refreshes that started before the click are ignored; if Photoshop
 can't do it (locked, drawing failed) the next refresh shows the real state and the status line says why.
+
+## 0020: Picker squares own their state (like the user's test button)
+The user's test button (inline colour, own state) worked while the picker didn't: the picker re-painted every square
+from Photoshop's report after each click, the report said "on", so every click sent "off" (dots could only be
+removed). Now each square keeps its own on/off and colour, a click flips it and sends exactly that state, and
+Photoshop's report only loads the squares when the selection or document changes. A refused change flips back.
+Photoshop's wrong report itself is still to be found (the "PS:" line under the picker shows it).
