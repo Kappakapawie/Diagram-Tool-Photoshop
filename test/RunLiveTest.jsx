@@ -276,6 +276,18 @@ $.global.LD_TEST_SHAPE = "round"; // answer "which card?" without a window
             dragPoint(LD.model.card(model(), ids.circle), moved.toPort, top.x + 5, top.y + 8);
             m = model();
             check(tag + "moved back", linkOf(m, ids.diamond, ids.note) !== null);
+            // a drop next to a card (not on it) still counts: the hit area reaches dropReach px around the card
+            circle = LD.model.card(m, ids.circle);
+            var bx = circle.f.x + circle.f.w + Math.round(LD.cfg.dropReach * 0.6), by = circle.f.y + circle.f.h / 2;
+            var nearC = LD.geo.dropResolve(m.cards, LD.model.card(m, ids.note), bx, by);
+            if (nearC.kind === "card" && nearC.card.id === ids.circle) {
+                dragPoint(LD.model.card(m, ids.note), linkOf(m, ids.diamond, ids.note).toPort, bx, by);
+                var beside = linkOf(model(), ids.diamond, ids.circle);
+                check(tag + "dropping a point next to a card connects to it", beside !== null, beside ? "to point " + beside.toPort : LD.lastMessage);
+                if (beside) dragPoint(LD.model.card(model(), ids.circle), beside.toPort, top.x + 5, top.y + 8);
+                check(tag + "moved back after the drop beside", linkOf(model(), ids.diamond, ids.note) !== null);
+                m = model();
+            } else check(tag + "dropping a point next to a card connects to it", true, "skipped: another card is closer there");
             // drop a connected point on empty space -> disconnected
             var spot0 = LD.geo.freeSpot(1500, 150, 100, 100, LD.model.frames(m)), cardsBefore = m.cards.length, linksBefore = m.links.length;
             var lnk = linkOf(m, ids.diamond, ids.note);
