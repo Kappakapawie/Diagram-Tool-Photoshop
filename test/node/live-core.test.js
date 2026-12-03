@@ -247,49 +247,64 @@ test('near own point: the closest point position within reach, else -1', () => {
 const card = (id, x, y, shape = 'round') => ({ id, shape, scale: 1, f: Object.assign({ x, y }, G.sizeFor(shape)) });
 const movedOf = (moves, id) => moves.find(m => m.id === id);
 
-test('tidy: a sideways arrow with a small offset becomes straight (receiving card moves)', () => {
-  const a = card(1, 0, 0), b = card(2, 400, 37);
-  const mv = G.tidyMoves([a, b], [{ from: 1, to: 2, fromPort: 4, toPort: 3 }], 120);
-  assert.deepStrictEqual(movedOf(mv, 2), { id: 2, dx: 0, dy: -37 }); assert(!movedOf(mv, 1), 'start card stays');
+function tidyApply(cards, links, max = 120) {
+  const out = JSON.parse(JSON.stringify(cards)), mv = G.tidyMoves(out, links, max);
+  for (const m of mv) { const c = out.find(x => x.id === m.id); assert(Math.abs(m.dx) <= max && Math.abs(m.dy) <= max, 'move too big'); c.f.x += m.dx; c.f.y += m.dy; }
+  return { cards: out, moves: mv };
+}
+function straight(cards, l) {
+  const a = cards.find(c => c.id === l.from), b = cards.find(c => c.id === l.to);
+  return G.routePoints(a.f, a.shape, l.fromPort, b.f, b.shape, l.toPort, []).length === 2;
+}
+function noOverlaps(cards) { for (let i = 0; i < cards.length; i++) for (let j = i + 1; j < cards.length; j++) assert(!G.overlaps(cards[i].f, cards[j].f, 0), 'cards overlap'); }
+
+test('tidy: a sideways arrow with a small offset becomes straight', () => {
+  const links = [{ from: 1, to: 2, fromPort: 4, toPort: 3 }], r = tidyApply([card(1, 0, 0), card(2, 400, 37)], links);
+  assert(straight(r.cards, links[0]));
 });
 
-test('tidy: a downward arrow lines up horizontally', () => {
-  const mv = G.tidyMoves([card(1, 0, 0), card(2, 25, 300)], [{ from: 1, to: 2, fromPort: 6, toPort: 1 }], 120);
-  assert.deepStrictEqual(movedOf(mv, 2), { id: 2, dx: -25, dy: 0 });
+test('tidy: a downward arrow becomes straight', () => {
+  const links = [{ from: 1, to: 2, fromPort: 6, toPort: 1 }], r = tidyApply([card(1, 0, 0), card(2, 25, 300)], links);
+  assert(straight(r.cards, links[0]));
 });
 
-test('tidy + routing: lined-up points give a perfectly straight arrow (also for diamonds on half pixels)', () => {
-  const cards = [card(1, 40, 60, 'round'), card(2, 420, 95, 'diamond'), card(4, 860, 120, 'circle')];
-  const links = [{ from: 1, to: 2, fromPort: 4, toPort: 3 }, { from: 2, to: 4, fromPort: 4, toPort: 3 }];
-  for (const mv of G.tidyMoves(cards, links, 120)) { const c = cards.find(x => x.id === mv.id); c.f.x += mv.dx; c.f.y += mv.dy; }
-  for (const l of links) {
-    const a = cards.find(c => c.id === l.from), b = cards.find(c => c.id === l.to);
-    assert.strictEqual(G.routePoints(a.f, a.shape, l.fromPort, b.f, b.shape, l.toPort, []).length, 2, 'not straight: ' + l.from + '->' + l.to);
-  }
-});
-
-test('tidy: big gaps are left alone', () => {
+test('tidy: gaps bigger than twice the limit are left alone', () => {
   assert.strictEqual(G.tidyMoves([card(1, 0, 0), card(2, 400, 300)], [{ from: 1, to: 2, fromPort: 4, toPort: 3 }], 120).length, 0);
 });
 
 test('tidy: never moves a card onto another card', () => {
   const cards = [card(1, 0, 0), card(2, 400, 60), card(3, 400, -160)];
-  const mv = G.tidyMoves(cards, [{ from: 1, to: 2, fromPort: 4, toPort: 3 }], 120);
-  assert.strictEqual(mv.length, 1);
-  const nf = Object.assign({}, cards[1].f, { y: cards[1].f.y + mv[0].dy });
-  assert(!G.overlaps(nf, cards[2].f, 0));
+  noOverlaps(tidyApply(cards, [{ from: 1, to: 2, fromPort: 4, toPort: 3 }]).cards);
 });
 
-test('tidy: a chain lines up from its start (children follow their parent)', () => {
-  const cards = [card(1, 0, 0), card(2, 400, 30), card(3, 800, 70)];
+test('tidy: a whole chain becomes straight', () => {
   const links = [{ from: 1, to: 2, fromPort: 4, toPort: 3 }, { from: 2, to: 3, fromPort: 4, toPort: 3 }];
-  const mv = G.tidyMoves(cards, links, 120);
-  assert.strictEqual(movedOf(mv, 2).dy, -30); assert.strictEqual(movedOf(mv, 3).dy, -70, 'lines up with the moved middle card');
+  const r = tidyApply([card(1, 0, 0), card(2, 400, 30), card(3, 800, 70)], links);
+  for (const l of links) assert(straight(r.cards, l));
+});
+
+test('tidy: one card fed by two others in a row (the old version could not)', () => {
+  // 1 -> 2 sideways and 3 -> 2 from below: 2 must line up with 1 in y and with 3 in x
+  const links = [{ from: 1, to: 2, fromPort: 4, toPort: 3 }, { from: 3, to: 2, fromPort: 1, toPort: 6 }];
+  const r = tidyApply([card(1, 0, 0), card(2, 400, 40), card(3, 430, 400)], links);
+  for (const l of links) assert(straight(r.cards, l), 'not straight ' + l.from + '->' + l.to);
+  noOverlaps(r.cards);
+});
+
+test('tidy: a loop of four cards becomes a straight rectangle', () => {
+  const links = [{ from: 1, to: 2, fromPort: 4, toPort: 3 }, { from: 2, to: 3, fromPort: 6, toPort: 1 },
+                 { from: 3, to: 4, fromPort: 3, toPort: 4 }, { from: 4, to: 1, fromPort: 1, toPort: 6 }];
+  const r = tidyApply([card(1, 0, 0), card(2, 420, 25), card(3, 440, 380), card(4, 15, 350)], links);
+  for (const l of links) assert(straight(r.cards, l), 'not straight ' + l.from + '->' + l.to);
+});
+
+test('tidy: arrows that can never be straight (bottom -> left) are left alone', () => {
+  assert.strictEqual(G.tidyMoves([card(1, 0, 0), card(2, 400, 300)], [{ from: 1, to: 2, fromPort: 6, toPort: 3 }], 120).length, 0);
 });
 
 test('tidy: arrows without chosen points line up their card centres', () => {
-  const mv = G.tidyMoves([card(1, 0, 0), card(2, 400, 20)], [{ from: 1, to: 2 }], 120);
-  assert.deepStrictEqual(movedOf(mv, 2), { id: 2, dx: 0, dy: -20 });
+  const r = tidyApply([card(1, 0, 0), card(2, 400, 20)], [{ from: 1, to: 2 }]);
+  assert.strictEqual(r.cards[0].f.y + r.cards[0].f.h / 2, r.cards[1].f.y + r.cards[1].f.h / 2);
 });
 
 test('masks: list and set', () => {

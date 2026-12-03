@@ -28,7 +28,7 @@ again after updating; it replaces the old version. **`Uninstall.bat`** removes i
 | **Keep arrows attached** | Arrows re-attach on their own when you move or resize cards (same as the Setup / Remove Setup scripts) |
 | **Points** picker | 3×3 squares (middle unused), for the selected cards or, with nothing selected, for new cards (default: bottom only). With nothing selected: blue squares are the points every new card gets (one setting for all documents). With cards selected: blue = the card has a point there, grey = no point; a click switches it. A dot = an arrow is connected to that point, so it's locked (delete that arrow's layer to unlock) |
 | **Text (all cards)** | Headline font + size and text font + size for every card in the document (your installed fonts) |
-| **Tidy (straighten arrows)** | Moves cards a little (up to ~120 px, never onto another card) so connected points line up and arrows become straight; chains line up from their start. One Ctrl+Z undoes it |
+| **Tidy (straighten arrows)** | Nudges cards a little (each at most ~120 px, never onto another card) so that every arrow that can be straight becomes straight, solving all arrows together; arrows between points that don't face each other keep their clean L shape. One Ctrl+Z undoes it |
 | **Toggle points** | Shows / hides all connection points in the document (hide them before exporting) |
 
 Add child, Connect, Flip arrows, Fix arrows and Export PNG are available as scripts (see the table below).

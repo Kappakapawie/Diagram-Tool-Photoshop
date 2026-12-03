@@ -143,3 +143,10 @@ a Node test keeps the panel swatches equal to the core themes. Arrows keep their
 User: two cards sometimes need more than one arrow (there and back, or from different points). Dropping a point on
 a card always adds an arrow unless an exact copy exists (same direction, start and end point). A connected point
 dropped on the card its arrow already goes to now keeps the arrow (it used to delete it as a would-be loop).
+
+## 0027: Tidy solves all arrows together (relaxation)
+The first Tidy moved only the receiving card, arrow by arrow, so cards shared by several arrows (a card fed by two
+others, loops) stayed crooked. Now every arrow that can be straight (points facing each other) is a wish "same y"
+or "same x"; repeated passes pull both cards of each wish toward each other (cards with more arrows move less),
+within tidyMaxShift per card and never onto another card, and the result is only used if more arrows end up
+straight. Arrows that can't be straight (e.g. bottom -> left) keep their clean L route.

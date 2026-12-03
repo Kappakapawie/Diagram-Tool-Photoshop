@@ -320,50 +320,89 @@ LD.geo.nearOwnPoint = function (f, shape, x, y, scale, radius) {
     return best;
 };
 
-// Tidy: small moves that line up connected points, so arrows become straight. cards: [{id, shape, f, scale}],
-// links: [{from, to, fromPort, toPort}]. Cards are visited from the start of each chain outwards; each card moves at
-// most once, by at most `maxShift`, and never onto another card. Returns [{id, dx, dy}].
+// Tidy: small card moves that make as many arrows as possible perfectly straight.
+// An arrow can be straight when its two points face each other: left/right points (or side-by-side cards for arrows
+// without chosen points) need the same y, top/bottom points the same x. All such wishes are solved together by
+// relaxation: every pass, each arrow pulls its two cards toward each other by part of the remaining offset, cards
+// with more arrows move less, each card stays within `maxShift` of where it was, and no card may end up on
+// another. The result is only used if more arrows are straight afterwards. Returns [{id, dx, dy}].
 LD.geo.tidyMoves = function (cards, links, maxShift) {
-    var byId = {}, i, k, moves = [], moved = {}, hasIn = {}, order = [], seen = {};
-    for (i = 0; i < cards.length; i++) byId[cards[i].id] = { id: cards[i].id, shape: cards[i].shape, scale: cards[i].scale || 1,
-        f: { x: cards[i].f.x, y: cards[i].f.y, w: cards[i].f.w, h: cards[i].f.h } };
-    for (k = 0; k < links.length; k++) hasIn[links[k].to] = true;
-    // breadth first from cards nobody points to (then from whatever is left, e.g. loops)
-    var queue = [];
-    for (i = 0; i < cards.length; i++) if (!hasIn[cards[i].id]) queue.push(cards[i].id);
-    for (i = 0; i < cards.length; i++) queue.push(cards[i].id);
-    while (queue.length) {
-        var id = queue.shift();
-        if (seen[id]) continue;
-        seen[id] = true; order.push(id);
-        for (k = 0; k < links.length; k++) if (links[k].from === id && !seen[links[k].to]) queue.push(links[k].to);
+    var byId = {}, deg = {}, i, k, n = cards.length;
+    for (i = 0; i < n; i++) { byId[cards[i].id] = cards[i]; deg[cards[i].id] = 0; }
+    var wishes = [];
+    for (k = 0; k < links.length; k++) {
+        var l = links[k], a = byId[l.from], b = byId[l.to];
+        if (!a || !b) continue;
+        var axis = LD.geo.straightAxis(a, l.fromPort, b, l.toPort);
+        if (!axis) continue;
+        wishes.push({ a: a, b: b, ap: l.fromPort, bp: l.toPort, axis: axis });
+        deg[a.id]++; deg[b.id]++;
     }
-    function pos(c, port, other) {
-        if (port >= 0) return { p: LD.geo.pointPos(c.f, c.shape, port, Math.round(LD.cfg.radius * c.scale)), g: LD.geo.GRID[port] };
-        var cx = c.f.x + c.f.w / 2, cy = c.f.y + c.f.h / 2, ox = other.f.x + other.f.w / 2, oy = other.f.y + other.f.h / 2;
-        return { p: { x: cx, y: cy }, g: Math.abs(ox - cx) >= Math.abs(oy - cy) ? [1, 0] : [0, 1] };
+    var off = {};
+    for (i = 0; i < n; i++) off[cards[i].id] = { x: 0, y: 0 };
+    function err(w) { // remaining offset of a wish with the current moves
+        var A = LD.geo.anchor(w.a, w.ap, w.b, off[w.a.id]), B = LD.geo.anchor(w.b, w.bp, w.a, off[w.b.id]);
+        return w.axis === "y" ? A.y - B.y : A.x - B.x;
     }
-    for (i = 0; i < order.length; i++) {
-        for (k = 0; k < links.length; k++) {
-            var l = links[k];
-            if (l.from !== order[i]) continue;
-            var a = byId[l.from], b = byId[l.to];
-            if (!a || !b || moved[b.id]) continue;
-            var A = pos(a, l.fromPort, b), B = pos(b, l.toPort, a);
-            // flow axis: horizontal if the start point leaves sideways (or, for corners, if the cards sit side by side)
-            var ga = A.g, horizontal = ga[1] === 0 ? true : ga[0] === 0 ? false :
-                Math.abs((b.f.x + b.f.w / 2) - (a.f.x + a.f.w / 2)) >= Math.abs((b.f.y + b.f.h / 2) - (a.f.y + a.f.h / 2));
-            var dx = horizontal ? 0 : Math.round(A.p.x - B.p.x), dy = horizontal ? Math.round(A.p.y - B.p.y) : 0;
-            if (!dx && !dy) { moved[b.id] = true; continue; }
-            if (Math.abs(dx) > maxShift || Math.abs(dy) > maxShift) continue;
-            var nf = { x: b.f.x + dx, y: b.f.y + dy, w: b.f.w, h: b.f.h }, clash = false;
-            for (var c in byId) if (byId.hasOwnProperty(c) && byId[c] !== b && LD.geo.overlaps(nf, byId[c].f, 4)) clash = true;
-            if (clash) continue;
-            b.f = nf; moved[b.id] = true;
-            moves.push({ id: b.id, dx: dx, dy: dy });
+    function frameAt(c) { return { x: c.f.x + off[c.id].x, y: c.f.y + off[c.id].y, w: c.f.w, h: c.f.h }; }
+    function clear(c) {
+        var f = frameAt(c);
+        for (var j = 0; j < n; j++) if (cards[j] !== c && LD.geo.overlaps(f, frameAt(cards[j]), 4)) return false;
+        return true;
+    }
+    function shift(c, axis, by) {
+        var o = off[c.id], before = o[axis];
+        o[axis] = Math.max(-maxShift, Math.min(maxShift, o[axis] + by));
+        if (!clear(c)) o[axis] = before; // would land on another card: don't
+    }
+    var tol = 0.5;
+    for (var pass = 0; pass < 60; pass++) {
+        var worst = 0;
+        for (k = 0; k < wishes.length; k++) {
+            var w = wishes[k], e = err(w);
+            if (Math.abs(e) <= tol) continue;
+            worst = Math.max(worst, Math.abs(e));
+            // split the correction: the card with fewer arrows moves more
+            var wa = 1 / (1 + deg[w.a.id]), wb = 1 / (1 + deg[w.b.id]), sum = wa + wb;
+            shift(w.b, w.axis, e * wb / sum);
+            shift(w.a, w.axis, -e * wa / sum);
         }
+        if (worst <= tol) break;
+    }
+    // round to whole pixels, then keep the result only if it straightens more arrows than before
+    var moves = [];
+    for (i = 0; i < n; i++) { var o2 = off[cards[i].id]; o2.x = Math.round(o2.x); o2.y = Math.round(o2.y); }
+    function straightCount(useOff) {
+        var cnt = 0, save = off;
+        if (!useOff) { off = {}; for (var q = 0; q < n; q++) off[cards[q].id] = { x: 0, y: 0 }; }
+        for (var r = 0; r < wishes.length; r++) if (Math.abs(err(wishes[r])) < 2) cnt++;
+        off = save;
+        return cnt;
+    }
+    if (straightCount(true) <= straightCount(false)) return [];
+    for (i = 0; i < n; i++) {
+        var o3 = off[cards[i].id];
+        if (o3.x || o3.y) moves.push({ id: cards[i].id, dx: o3.x, dy: o3.y });
     }
     return moves;
+};
+
+// Which coordinate must match for this arrow to be straight ("x" or "y"), or null if it can't be straight.
+LD.geo.straightAxis = function (a, ap, b, bp) {
+    var acx = a.f.x + a.f.w / 2, acy = a.f.y + a.f.h / 2, bcx = b.f.x + b.f.w / 2, bcy = b.f.y + b.f.h / 2;
+    if (!(ap >= 0) || !(bp >= 0)) return Math.abs(bcx - acx) >= Math.abs(bcy - acy) ? "y" : "x"; // automatic points
+    var ga = LD.geo.GRID[ap], gb = LD.geo.GRID[bp];
+    var sideA = ga[0] !== 0 && ga[1] === 0, sideB = gb[0] !== 0 && gb[1] === 0, endA = ga[0] === 0, endB = gb[0] === 0;
+    if (sideA && sideB && ga[0] === -gb[0] && (bcx - acx) * ga[0] > 0) return "y"; // right -> left (or left -> right)
+    if (endA && endB && ga[1] === -gb[1] && (bcy - acy) * ga[1] > 0) return "x";   // bottom -> top (or top -> bottom)
+    return null;
+};
+
+// The point an arrow uses on card c (its chosen point, or the centre for automatic arrows), with an extra offset.
+LD.geo.anchor = function (c, port, other, o) {
+    var f = { x: c.f.x + o.x, y: c.f.y + o.y, w: c.f.w, h: c.f.h };
+    if (port >= 0) return LD.geo.pointPos(f, c.shape, port, Math.round(LD.cfg.radius * (c.scale || 1)));
+    return { x: f.x + f.w / 2, y: f.y + f.h / 2 };
 };
 
 // Point masks are 8-character strings of 0/1 (index order above). "00000010" = bottom only.
