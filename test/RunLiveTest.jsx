@@ -453,5 +453,5 @@ $.global.LD_TEST_SHAPE = "round"; // answer "which card?" without a window
     log.push("");
     log.push(fails ? fails + " FAILED" : "ALL PASSED");
     var f = new File(outDir + "/live-log.txt"); f.encoding = "UTF-8"; f.open("w"); f.write(log.join("\n") + "\n"); f.close();
-    alert("Live diagram test: " + (fails ? fails + " failed" : "all passed") + "\nSee test/out/live-log.txt");
+    if (!$.global.LD_NO_ALERT) alert("Live diagram test: " + (fails ? fails + " failed" : "all passed") + "\nSee test/out/live-log.txt");
 })();

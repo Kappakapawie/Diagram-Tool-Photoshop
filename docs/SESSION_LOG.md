@@ -2,6 +2,14 @@
 
 Newest at the top.
 
+## 2026-12-03 (release prep)
+- Done: distance-based drop (dropReach 40 px, nearest card wins); release checklist docs/RELEASE_TEST.md; fix for a
+  merged Diagram group (new group is made); runner checks for both; PowerShell runner test/run-photoshop-test.ps1;
+  handover docs/HANDOVER.md. Node tests: 247.
+- Next: local session on the PC: run the Photoshop runner and the checklist, fix failures, version 1.0.0, tag.
+- Blockers: none (cloud session can't reach Photoshop; next session runs locally).
+- Spec status: 001 done except ticket 06 (display problem); 002 done; 003 parked; 004 done; 005 done.
+
 ## 2026-12-03
 - Done: spec 005 finished (chosen points with a 3x3 picker, global text with installed fonts, Toggle points);
   panel simplified (no Build/Export); picker squares as toggle buttons that mirror the selected card (bit-string
