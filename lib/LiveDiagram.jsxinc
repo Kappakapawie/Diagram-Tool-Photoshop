@@ -1534,6 +1534,7 @@ LD.setPoint = function (i, on) {
         LD.touchDots(m);
         var name = LD.POINT_NAMES[i];
         if (locked === sel.length) { ok2 = false; text = "The " + name + " point is connected, so it's locked. Disconnect it first (drag it to empty space)."; return; }
+        for (k = 0; k < sel.length; k++) LD.log("setPoint " + i + "=" + on + " card " + sel[k].id + ": mask " + sel[k].mask + ", canvas " + LD.maskFromCanvas(m, sel[k]));
         text = (on ? "Added" : "Removed") + " the " + name + " point" + (sel.length > 1 ? " on " + (sel.length - locked) + " cards" : "") + "." +
                (locked ? " Kept on " + locked + " card" + (locked === 1 ? "" : "s") + " (connected)." : "") +
                (LD.pointProblems.length ? " PROBLEM drawing " + LD.pointProblems.join("; ") : "");
