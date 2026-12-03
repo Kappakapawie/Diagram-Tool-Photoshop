@@ -29,7 +29,7 @@
   .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); transition: left .15s; }
   .switch.on { background: var(--btn-on); }
   .switch.on::after { left: 18px; background: #fff; }
-  .swatches { display: flex; gap: 5px; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 5px; }
   .swatch { width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; overflow: hidden; background: none; }
   .swatch span { display: block; width: 100%; height: 100%; border-radius: 50%; }
   .swatch.on { border-color: var(--btn-on); }
@@ -98,7 +98,7 @@
   <div class="row"><label>Text</label><select id="bf" title="Text font"></select><input type="number" id="bs" min="4" max="200" title="Text size (px)"></div>
   <div class="pickhint" id="fontinfo">Loading fonts...</div>
 
-  <h2>New card style</h2>
+  <h2 id="stylehead">Card style</h2>
   <div class="row">
     <div class="swatches" id="themes"></div>
   </div>
@@ -122,7 +122,9 @@
   var cep = window.__adobe_cep__;
   var THEMES = [ // keep in step with LD.themes in lib/LiveDiagram.jsxinc (fill / border)
     ["Light", "#ffffff", "#2b3a4a"], ["Dark", "#2a2f36", "#8fa3b8"], ["Warm", "#fff7ee", "#b5651d"],
-    ["Blueprint", "#1f4e8c", "#0f2f5c"], ["Mono", "#ffffff", "#000000"]
+    ["Blueprint", "#1f4e8c", "#0f2f5c"], ["Mono", "#ffffff", "#000000"], ["Mint", "#eafaf3", "#1e8a5b"],
+    ["Rose", "#fff0f3", "#c2185b"], ["Slate", "#e9edf2", "#475569"], ["Sunset", "#fff3e6", "#e4572e"],
+    ["Forest", "#2f3e2c", "#a3c48a"]
   ];
   var state = { dir: "R", theme: "Light", size: "M", follow: false, dots: true, doc: false, diagram: false,
                 hf: "Arial-BoldMT", hs: "20", bf: "ArialMT", bs: "13", sel: 0, pts: [], use: [] };
@@ -186,6 +188,7 @@
       b[i].title = LABELS[k] + (locked ? " - connected, so it's locked (disconnect it first)" :
                    isOn ? (state.sel ? " - click to remove" : " - new cards get it (click: they don't)") : (state.sel ? " - click to add" : " - new cards don't get it (click: they do)"));
     }
+    document.getElementById("stylehead").textContent = state.sel ? "Card style \u00b7 selected card" + (state.sel === 1 ? "" : "s (" + state.sel + ")") : "Card style \u00b7 new cards";
     document.getElementById("pointshead").textContent = state.sel ? "Points \u00b7 selected card" + (state.sel === 1 ? "" : "s (" + state.sel + ")") : "Points \u00b7 new cards";
     document.getElementById("pickhint").textContent = state.sel ? "For the " + state.sel + " selected card" + (state.sel === 1 ? "" : "s") + "." : "For new cards. Select cards to change theirs.";
     document.getElementById("dots").textContent = state.dots ? "Toggle points (hide)" : "Toggle points (show)";
@@ -308,10 +311,10 @@
     el.onkeydown = function (e) { if (e.key === "Enter") el.blur(); };
   });
   document.getElementById("size").onclick = function (e) {
-    var s = e.target.dataset.size; if (s && s !== state.size) run("LDP.setStyle(" + quote(state.theme) + "," + quote(s) + ")");
+    var s = e.target.dataset.size; if (s && s !== state.size) run("LDP.setStyle(" + quote(state.theme === "-" ? "Light" : state.theme) + "," + quote(s) + ")");
   };
   themesEl.onclick = function (e) {
-    var b = e.target.closest(".swatch"); if (b && b.dataset.theme !== state.theme) run("LDP.setStyle(" + quote(b.dataset.theme) + "," + quote(state.size) + ")");
+    var b = e.target.closest(".swatch"); if (b && b.dataset.theme !== state.theme) run("LDP.setStyle(" + quote(b.dataset.theme) + "," + quote(state.size === "-" ? "M" : state.size) + ")");
   };
   document.getElementById("follow").onclick = function () { run("LDP.setFollow(" + (state.follow ? "false" : "true") + ")"); };
   document.getElementById("dots").onclick = function () { run("LDP.setDots(" + (state.dots ? "false" : "true") + ")"); };

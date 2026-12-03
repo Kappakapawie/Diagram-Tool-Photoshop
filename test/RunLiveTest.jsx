@@ -178,6 +178,18 @@ $.global.LD_TEST_SHAPE = "round"; // answer "which card?" without a window
             check(tag + "setDirection", LD.setDirection("R") === true && model().dir === "R");
             var st = LD.state();
             check(tag + "state for the panel", /diagram=1/.test(st) && /dir=R/.test(st) && /theme=Dark/.test(st) && /size=L/.test(st), st);
+            // with a card selected, the style applies to that card (and the panel shows its style)
+            var other = LD.model.card(model(), ids.rect);
+            LD.selectIds([first.id]);
+            check(tag + "restyle the selected card", LD.setStyle("Mint", "L") === true && /Restyled 1 card/.test(LD.lastMessage), LD.lastMessage);
+            m = model();
+            var fc = LD.model.card(m, first.id);
+            check(tag + "selected card got the style", fc.theme === "Mint" && fc.scale === 1.25, fc.theme + " " + fc.scale);
+            check(tag + "other cards keep theirs", LD.model.card(m, ids.rect).theme === other.theme);
+            check(tag + "restyled card keeps its text", LD.textOf(fc.headId) !== null && LD.textOf(fc.bodyId) !== null);
+            LD.selectIds([first.id]);
+            check(tag + "panel shows the selected card's style", /theme=Mint/.test(LD.state()) && /size=L/.test(LD.state()), LD.state());
+            LD.selectNone();
             LD.setStyle("Light", "M");
         });
 

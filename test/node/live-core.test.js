@@ -163,6 +163,14 @@ test('every theme has every colour, as #rrggbb', () => {
   }
 });
 
+test('10 themes, and the panel swatches match the core themes exactly', () => {
+  assert.strictEqual(LD.themeOrder.length, 10);
+  const html = fs.readFileSync(path.join(__dirname, '../../panel/index.html'), 'utf8');
+  const list = JSON.parse(html.match(/var THEMES = (\[[\s\S]*?\]);/)[1].replace(/\/\/.*$/gm, ''));
+  assert.deepStrictEqual(list.map(t => t[0]), LD.themeOrder, 'names / order');
+  for (const [name, fill, stroke] of list) { assert.strictEqual(fill, LD.themes[name].fill, name + ' fill'); assert.strictEqual(stroke, LD.themes[name].stroke, name + ' border'); }
+});
+
 test('look() scales sizes and falls back to Light for unknown themes', () => {
   const l = LD.look('Nope', 1.25);
   assert.strictEqual(l.theme, 'Light'); assert.strictEqual(l.headSize, Math.round(LD.cfg.headSize * 1.25));

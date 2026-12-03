@@ -42,9 +42,14 @@ LD.themes = {
     Dark:      { fill: "#2a2f36", stroke: "#8fa3b8", text: "#f2f5f8", bodyText: "#c5ced8", line: "#5b6b7c", noteFill: "#4a4426", noteText: "#f6efcf" },
     Warm:      { fill: "#fff7ee", stroke: "#b5651d", text: "#4a2a0e", bodyText: "#7a4a22", line: "#b5651d", noteFill: "#ffe2b3", noteText: "#4a2a0e" },
     Blueprint: { fill: "#1f4e8c", stroke: "#0f2f5c", text: "#ffffff", bodyText: "#d6e6ff", line: "#1f4e8c", noteFill: "#d6e6ff", noteText: "#0f2f5c" },
-    Mono:      { fill: "#ffffff", stroke: "#000000", text: "#000000", bodyText: "#333333", line: "#000000", noteFill: "#eeeeee", noteText: "#000000" }
+    Mono:      { fill: "#ffffff", stroke: "#000000", text: "#000000", bodyText: "#333333", line: "#000000", noteFill: "#eeeeee", noteText: "#000000" },
+    Mint:      { fill: "#eafaf3", stroke: "#1e8a5b", text: "#0f3d28", bodyText: "#2f6b51", line: "#1e8a5b", noteFill: "#d4f5e6", noteText: "#0f3d28" },
+    Rose:      { fill: "#fff0f3", stroke: "#c2185b", text: "#4a0d24", bodyText: "#7a2d48", line: "#c2185b", noteFill: "#ffe0e8", noteText: "#4a0d24" },
+    Slate:     { fill: "#e9edf2", stroke: "#475569", text: "#1e293b", bodyText: "#475569", line: "#475569", noteFill: "#f1f5f9", noteText: "#1e293b" },
+    Sunset:    { fill: "#fff3e6", stroke: "#e4572e", text: "#3d1a0a", bodyText: "#7a3a1f", line: "#e4572e", noteFill: "#ffd6a5", noteText: "#3d1a0a" },
+    Forest:    { fill: "#2f3e2c", stroke: "#a3c48a", text: "#f0f5ea", bodyText: "#cfdcc2", line: "#6b8f55", noteFill: "#4a5a33", noteText: "#f0f5ea" }
 };
-LD.themeOrder = ["Light", "Dark", "Warm", "Blueprint", "Mono"];
+LD.themeOrder = ["Light", "Dark", "Warm", "Blueprint", "Mono", "Mint", "Rose", "Slate", "Sunset", "Forest"];
 LD.sizes = { S: 0.8, M: 1, L: 1.25 };
 
 // Everything a card needs to be drawn: theme colours + sizes scaled by `scale`.
@@ -1530,11 +1535,38 @@ LD.setDirection = function (dir) {
     return ok;
 };
 
+// Card style: with cards selected they get this colour theme and size (texts, points and arrows kept; a size
+// change scales the card around its centre); with nothing selected it is the style for new cards.
+LD.restyleCard = function (m, c, theme, scale) {
+    var head = c.headId ? LD.textOf(c.headId) : null, body = LD.textOf(c.bodyId), k = scale / (c.scale || 1);
+    var w = Math.round(c.f.w * k), h = Math.round(c.f.h * k);
+    var f = { x: Math.round(c.f.x + c.f.w / 2 - w / 2), y: Math.round(c.f.y + c.f.h / 2 - h / 2), w: w, h: h };
+    LD.deleteId(c.headId); LD.deleteId(c.bodyId); LD.deleteId(c.shapeId);
+    var fresh = LD.buildCard(m, c.shape, f, head, body === null ? "" : body, c.id, LD.look(theme, scale));
+    c.theme = theme; c.scale = scale; c.f = fresh.f; c.shapeId = fresh.shapeId; c.headId = fresh.headId; c.bodyId = fresh.bodyId;
+    // points take the new colour and size: redraw them
+    for (var i = 0; i < 8; i++) if (c.pointIds && c.pointIds[i]) { LD.deleteId(c.pointIds[i]); c.pointIds[i] = 0; }
+    LD.syncPoints(m, c);
+    for (i = 0; i < m.links.length; i++) if (m.links[i].from === c.id || m.links[i].to === c.id) LD.drawArrow(m, m.links[i]);
+};
+
+LD.sizeName = function (scale) {
+    var best = "M", bd = 1e9;
+    for (var k in LD.sizes) if (LD.sizes.hasOwnProperty(k) && Math.abs(LD.sizes[k] - scale) < bd) { bd = Math.abs(LD.sizes[k] - scale); best = k; }
+    return best;
+};
+
 LD.setStyle = function (theme, size) {
     theme = LD.themes[theme] ? theme : "Light"; size = LD.sizes[size] ? size : "M";
     var text = "New cards: " + theme + ", size " + size + ".";
     if (!app.documents.length || !LD.hasDiagram()) { $.global.LD_NEW = $.global.LD_NEW || {}; $.global.LD_NEW.theme = theme; $.global.LD_NEW.size = size; LD.msg(text); return true; }
-    var ok = LD.run("Diagram Style", function (m) { m.theme = theme; m.size = size; }, { needDiagram: true });
+    var ok = LD.run("Card Style", function (m, ctx) {
+        var sel = LD.selectedCards(m, ctx.sel);
+        if (!sel.length) { m.theme = theme; m.size = size; return; }
+        for (var i = 0; i < sel.length; i++) LD.restyleCard(m, sel[i], theme, LD.sizes[size]);
+        text = "Restyled " + sel.length + " card" + (sel.length === 1 ? "" : "s") + ": " + theme + ", size " + size + ".";
+        LD.touchDots(m);
+    }, { needDiagram: true });
     if (ok) LD.msg(text);
     return ok;
 };
@@ -1549,6 +1581,14 @@ LD.state = function () {
     var nd = $.global.LD_NEW || {}, m = null, doc = app.documents.length > 0;
     if (doc && LD.hasDiagram()) m = LD.load();
     var dir = m ? m.dir : (nd.dir || LD.cfg.direction), theme = m ? m.theme : (nd.theme || "Light"), size = m ? m.size : (nd.size || "M");
+    if (m) { // with cards selected the panel shows their style (when they share it)
+        var sc = []; try { sc = LD.selectedCards(m, LD.selectedIds()); } catch (eS) {}
+        if (sc.length) {
+            var t0 = sc[0].theme || "Light", s0 = LD.sizeName(sc[0].scale || 1), same = true;
+            for (var q = 1; q < sc.length; q++) if ((sc[q].theme || "Light") !== t0 || LD.sizeName(sc[q].scale || 1) !== s0) same = false;
+            theme = same ? t0 : "-"; size = same ? s0 : "-";
+        }
+    }
     return ["doc=" + (doc ? 1 : 0), "diagram=" + (m ? 1 : 0), "dir=" + dir, "theme=" + theme, "size=" + size, "follow=" + (LD.followOn() ? 1 : 0),
             "dots=" + (m ? (m.dots === false ? 0 : 1) : 1),
             "hf=" + (m ? m.headFont : (nd.headFont || LD.cfg.headFont)), "hs=" + (m ? m.headSize : (nd.headSize || LD.cfg.headSize)),
