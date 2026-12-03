@@ -204,11 +204,11 @@ var LD_QUIET = true;
             check(tag + "the switched-on point exists on the canvas", LD.exists(LD.model.card(m, ids.diamond).pointIds[4]) && LD.exists(LD.model.card(m, ids.note).pointIds[4]));
             check(tag + "points layer group is visible", LD.layerById(m.dotsSet).visible === true);
             LD.selectIds([ids.diamond, ids.note]);
-            check(tag + "picker state for the panel", /sel=2/.test(LD.pointState()) && LD.pointState().split("pts=")[1].split(",")[4] === "on", LD.pointState());
+            check(tag + "picker state for the panel", /sel=2/.test(LD.pointState()) && LD.pointState().split("bits=")[1].charAt(4) === "1", LD.pointState());
             // the canvas is the truth: a point deleted by hand is switched off when the card is selected
             LD.deleteId(LD.model.card(model(), ids.diamond).pointIds[4]);
             LD.selectIds([ids.diamond]); LD.onEvent("slct");
-            check(tag + "a point deleted by hand turns grey in the picker", LD.model.card(model(), ids.diamond).mask.charAt(4) === "0" && LD.pointState().split("pts=")[1].split(",")[4] === "off", LD.pointState());
+            check(tag + "a point deleted by hand turns grey in the picker", LD.model.card(model(), ids.diamond).mask.charAt(4) === "0" && LD.pointState().split("bits=")[1].charAt(4) === "0", LD.pointState());
             check(tag + "selection fingerprint for the panel", LD.selectionKey().indexOf(String(ids.diamond)) >= 0);
             LD.selectIds([ids.note]);
             LD.togglePoint(4);

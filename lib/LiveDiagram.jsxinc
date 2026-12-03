@@ -1592,7 +1592,15 @@ LD.pointState = function () {
         info = "Picker: no card selected (selected layers: " + (names.length ? names.join(", ") : "none") + "). New cards get " + LD.pointNames(masks[0]) + ".";
     }
     info = info.replace(/[;=|]/g, " ");
-    return "sel=" + sel.length + ";pts=" + LD.geo.pickerState(masks).join(",") + ";use=" + use.join(",") + ";ex=" + ex.join(",") + ";info=" + info;
+    // The squares as one plain string, one character per point: "1" on, "0" off, "m" mixed (several cards).
+    // Built with the simplest possible loop: pickerState() gave "all on" inside Photoshop's engine (user's screenshot).
+    var bits = "";
+    for (var q = 0; q < 8; q++) {
+        var cnt = 0;
+        for (var w = 0; w < masks.length; w++) if (String(masks[w]).substr(q, 1) == "1") cnt = cnt + 1;
+        if (cnt == 0) bits = bits + "0"; else if (cnt == masks.length) bits = bits + "1"; else bits = bits + "m";
+    }
+    return "sel=" + sel.length + ";bits=" + bits + ";use=" + use.join(",") + ";ex=" + ex.join(",") + ";info=" + info;
 };
 
 // Global text settings: every card's texts are rebuilt (words, frames, links, colours kept).

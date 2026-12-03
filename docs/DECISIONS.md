@@ -110,3 +110,8 @@ from Photoshop's report after each click, the report said "on", so every click s
 removed). Now each square keeps its own on/off and colour, a click flips it and sends exactly that state, and
 Photoshop's report only loads the squares when the selection or document changes. A refused change flips back.
 Photoshop's wrong report itself is still to be found (the "PS:" line under the picker shows it).
+
+## 0021: Picker state as a plain bit string
+The user's screenshots showed Photoshop reporting the right points in words but "all on" for the squares, from the
+same data: LD.geo.pickerState() misbehaves inside Photoshop's ExtendScript engine (correct in Node). The report
+now carries "bits" (one 1/0/m per point) built in one plain loop, and the panel reads that.
