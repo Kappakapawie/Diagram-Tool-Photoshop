@@ -132,3 +132,9 @@ Tidy keeps every chosen point and moves receiving cards (breadth first from chai
 tidyMaxShift (120 px), never onto another card, so connected points line up; offsets under 2 px are drawn
 straight. The "which card?" window could drop the selection, so the dragged point was not put back after Cancel;
 the notifier now remembers the dragged point before asking.
+
+## 0025: Card style applies to selected cards; 10 themes
+Renamed "New card style" to "Card style": with cards selected a swatch or size restyles them (rebuilt with their
+texts, points redrawn in the new colour and size, arrows re-routed); with nothing selected it sets the style for
+new cards. The panel shows the selected cards' style. Themes doubled to 10 (Mint, Rose, Slate, Sunset, Forest);
+a Node test keeps the panel swatches equal to the core themes. Arrows keep their own colour (0010-era choice).

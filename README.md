@@ -32,7 +32,7 @@ again after updating; it replaces the old version. **`Uninstall.bat`** removes i
 | **Toggle points** | Shows / hides all connection points in the document (hide them before exporting) |
 
 Add child, Connect, Flip arrows, Fix arrows and Export PNG are available as scripts (see the table below).
-| **New card style** | Colour theme (Light, Dark, Warm, Blueprint, Mono) and size S / M / L for cards you add next; existing cards keep their look; the document remembers it, so the keyboard scripts use it too |
+| **Card style** | Colour theme (Light, Dark, Warm, Blueprint, Mono, Mint, Rose, Slate, Sunset, Forest) and size S / M / L. With cards selected it restyles them (texts, points and arrows kept; size scales around the centre) and shows their current style; with nothing selected it is the style for new cards |
 | Status line | Spinner + "Working..." while Photoshop is busy (buttons are disabled), then the result |
 
 macOS (not tested): copy the `panel` folder and `lib` into
