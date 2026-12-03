@@ -97,6 +97,12 @@
     </div>
   </div>
 
+  <!-- TEST ONLY: a toggle square with no function, to check that colours switch in this panel -->
+  <div class="row" style="justify-content:flex-start;gap:8px">
+    <button id="testtoggle" data-test="1" style="width:22px;height:22px;border:0;border-radius:3px;padding:0;cursor:pointer;background:#454545"></button>
+    <span class="pickhint">Test button (no function): grey / blue</span>
+  </div>
+
   <h2>Text (all cards)</h2>
   <div class="row"><label>Headline</label><select id="hf" title="Headline font"></select><input type="number" id="hs" min="4" max="200" title="Headline size (px)"></div>
   <div class="row"><label>Text</label><select id="bf" title="Text font"></select><input type="number" id="bs" min="4" max="200" title="Text size (px)"></div>
@@ -149,7 +155,7 @@
   function busy(on) {
     busyNow = on;
     var all = controls();
-    for (var i = 0; i < all.length; i++) all[i].disabled = on;
+    for (var i = 0; i < all.length; i++) if (!all[i].dataset.test) all[i].disabled = on;
     if (on) { show("Working...", "busy"); slowEl.textContent = ""; }
   }
   function quote(s) { return JSON.stringify(String(s)); }
@@ -260,6 +266,12 @@
     busy(true);
     host(code, function (r) { busy(false); report(r); refresh(); });
   }
+
+  // TEST ONLY: grey <-> blue, set directly on the element (no state, no Photoshop, no refresh touches it)
+  (function () {
+    var t = document.getElementById("testtoggle"), blue = false;
+    t.onclick = function () { blue = !blue; t.style.background = blue ? "#2d8ceb" : "#454545"; };
+  })();
 
   // wire up
   var acts = document.querySelectorAll(".act");
