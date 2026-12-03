@@ -1574,6 +1574,13 @@ LD.pointState = function () {
         }
         for (i = 0; i < 8; i++) ex[i] = ex[i] === 0 ? 0 : ex[i] === sel.length ? 2 : 1; // 0 none, 1 some, 2 all cards have it
     } else masks.push(LD.newPoints());
+    if (sel.length) { // troubleshooting: what the picker is told for a selected card, and why
+        for (k = 0; k < sel.length; k++) {
+            var have = [];
+            for (i = 0; i < 8; i++) have.push(sel[k].pointIds && sel[k].pointIds[i] ? sel[k].pointIds[i] + (LD.exists(sel[k].pointIds[i]) ? "+" : "-") : "0");
+            LD.log("picker state for card " + sel[k].id + ": saved " + sel[k].mask + ", canvas " + masks[k] + ", point ids " + have.join(",") + " (+ = exists)");
+        }
+    } else LD.log("picker state: nothing selected (ids " + (function () { try { return LD.selectedIds().join(","); } catch (e) { return "?"; } })() + "), new cards " + masks[0]);
     return "sel=" + sel.length + ";pts=" + LD.geo.pickerState(masks).join(",") + ";use=" + use.join(",") + ";ex=" + ex.join(",");
 };
 
