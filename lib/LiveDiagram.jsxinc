@@ -303,6 +303,17 @@ LD.geo.nearestPoint = function (f, shape, x, y, allowed, radius) {
     return best;
 };
 
+// The card's own point position nearest to (x, y) if it is close enough (about three point widths), else -1.
+// Used to move an arrow end to another point of the same card by dragging.
+LD.geo.nearOwnPoint = function (f, shape, x, y, scale, radius) {
+    var limit = Math.max(24, 6 * LD.cfg.dotRadius * (scale || 1)), best = -1, bd = limit * limit;
+    for (var i = 0; i < 8; i++) {
+        var p = LD.geo.pointPos(f, shape, i, radius), d = (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y);
+        if (d <= bd) { bd = d; best = i; }
+    }
+    return best;
+};
+
 // Point masks are 8-character strings of 0/1 (index order above). "00000010" = bottom only.
 LD.geo.maskList = function (mask) {
     var out = [];
@@ -1327,6 +1338,7 @@ LD.dropPoint = function (m, d) {
     if (LD.model.pointUsed(m, src, d.index)) return LD.dropConnectedPoint(m, d, target);
     if (!target) {
         if (LD.geo.inside(src.f, src.shape, d.x, d.y)) return; // dropped back on its own card
+        if (LD.geo.nearOwnPoint(src.f, src.shape, d.x, d.y, src.scale, Math.round(LD.cfg.radius * (src.scale || 1))) >= 0) return; // near its own card's points
         // which card? asked before the change started (LD.pendingShape), or now if this drop came another way
         var shape = LD.pendingShape !== undefined ? LD.pendingShape : (function () { try { return LD.askShape(src.shape); } catch (e) { return src.shape; } })();
         LD.pendingShape = undefined;
@@ -1377,6 +1389,21 @@ LD.askShape = function (current) {
 // its own card nothing changes. The other end of each arrow stays where it is.
 LD.dropConnectedPoint = function (m, d, target) {
     var src = d.card, i, l, moved = 0, removed = 0, keep = [];
+    if (!target) { // near another point of the same card: move the arrow end(s) there
+        var j = LD.geo.nearOwnPoint(src.f, src.shape, d.x, d.y, src.scale, Math.round(LD.cfg.radius * (src.scale || 1)));
+        if (j === d.index) return; // back on its own spot
+        if (j >= 0) {
+            for (i = 0; i < m.links.length; i++) {
+                l = m.links[i];
+                if (l.from === src.id && l.fromPort === d.index) { l.fromPort = j; moved++; }
+                if (l.to === src.id && l.toPort === d.index) { l.toPort = j; moved++; }
+            }
+            LD.syncPoints(m, src); // the new point exists now; the old one stays only if it is switched on
+            for (i = 0; i < m.links.length; i++) if (m.links[i].from === src.id || m.links[i].to === src.id) LD.drawArrow(m, m.links[i]);
+            LD.msg("Moved " + (moved === 1 ? "the arrow" : moved + " arrows") + " to the " + LD.POINT_NAMES[j] + " point.");
+            return;
+        }
+    }
     if (!target && LD.geo.inside(src.f, src.shape, d.x, d.y)) return;
     var toPort = target ? LD.geo.nearestPoint(target.f, target.shape, d.x, d.y, LD.geo.maskList(target.mask)) : -1;
     for (i = 0; i < m.links.length; i++) {
@@ -1764,7 +1791,8 @@ LD.onEvent = function (eventName) {
             var dp = LD.model.pointOfLayer(m, selNow[i]);
             if (!dp || LD.model.pointUsed(m, dp.card, dp.index)) continue;
             var drop = LD.pointDrop(dp.card, dp.index);
-            if (drop && !LD.geo.dropTarget(m.cards, dp.card.id, drop.x, drop.y) && !LD.geo.inside(dp.card.f, dp.card.shape, drop.x, drop.y)) {
+            if (drop && !LD.geo.dropTarget(m.cards, dp.card.id, drop.x, drop.y) && !LD.geo.inside(dp.card.f, dp.card.shape, drop.x, drop.y) &&
+                LD.geo.nearOwnPoint(dp.card.f, dp.card.shape, drop.x, drop.y, dp.card.scale, Math.round(LD.cfg.radius * (dp.card.scale || 1))) < 0) {
                 LD.pendingShape = LD.askShape(dp.card.shape); // null = cancelled
                 break;
             }

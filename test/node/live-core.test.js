@@ -228,6 +228,14 @@ test('nearest point: among switched-on points, or all 8 when none are on', () =>
   assert.strictEqual(G.nearestPoint(f, 'rect', 250, 70, [3, 4]), 4);
 });
 
+test('near own point: the closest point position within reach, else -1', () => {
+  const f = { x: 0, y: 0, w: 260, h: 150 };
+  assert.strictEqual(G.nearOwnPoint(f, 'rect', 255, 78, 1), 4, 'right');
+  assert.strictEqual(G.nearOwnPoint(f, 'rect', 270, 75, 1), 4, 'just outside the right edge');
+  assert.strictEqual(G.nearOwnPoint(f, 'rect', 130, 75, 1), -1, 'middle of the card is not near a point');
+  assert.strictEqual(G.nearOwnPoint(f, 'rect', 600, 75, 1), -1, 'far away');
+});
+
 test('masks: list and set', () => {
   assert.deepStrictEqual(G.maskList('10000011'), [0, 6, 7]);
   assert.strictEqual(G.maskSet('00000010', 4, true), '00001010');

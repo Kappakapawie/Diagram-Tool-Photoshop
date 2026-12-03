@@ -73,7 +73,7 @@ switch more on with the panel's point picker. Drag a point with the Move tool (A
 the arrow starts at that point and ends at the target's switched-on point nearest your drop. Drop it on empty space:
 a window asks which kind of card to make there (Enter keeps the same shape, Cancel makes none). The point jumps back afterwards. Points used by an arrow can't be switched off.
 A point that already has an arrow is that arrow's end: drag it onto another card to move the arrow there,
-or onto empty space to disconnect it.
+near another point of the same card to move the arrow to that point, or onto empty space to disconnect it.
 
 **Add / change:** with cards selected, the Add Card scripts and buttons change those cards into the new shape instead of adding one.
 

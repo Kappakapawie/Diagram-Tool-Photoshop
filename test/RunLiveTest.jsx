@@ -233,6 +233,15 @@ $.global.LD_TEST_SHAPE = "round"; // answer "which card?" without a window
             LD.selectIds([ids.diamond]); LD.togglePoint(6);
             m = model();
             check(tag + "a used point can't be switched off", LD.exists(LD.model.card(m, ids.diamond).pointIds[6]) && /kept/.test(LD.lastMessage), LD.lastMessage);
+            // a connected point dropped near another point of the same card: the arrow end moves to that point
+            var noteNow = LD.model.card(model(), ids.note), rightPos = LD.geo.pointPos(noteNow.f, noteNow.shape, 4);
+            dragPoint(noteNow, 1, rightPos.x - 4, rightPos.y + 3);
+            m = model(); var lr = linkOf(m, ids.diamond, ids.note);
+            check(tag + "dropping a connected point near another point of the same card moves the arrow there", lr && lr.toPort === 4, lr ? lr.toPort : "no link");
+            check(tag + "the new point exists", LD.exists(LD.model.card(m, ids.note).pointIds[4]));
+            noteNow = LD.model.card(m, ids.note); var topPos = LD.geo.pointPos(noteNow.f, noteNow.shape, 1);
+            dragPoint(noteNow, 4, topPos.x + 3, topPos.y - 2); // and back to the top point
+            check(tag + "moved back to the top point", linkOf(model(), ids.diamond, ids.note).toPort === 1);
             // a connected point is the end of the arrow: drop it on another card -> the arrow moves there
             var circle = LD.model.card(model(), ids.circle), links1 = model().links.length;
             dragPoint(LD.model.card(model(), ids.note), 1, circle.f.x + circle.f.w / 2, circle.f.y + 10);

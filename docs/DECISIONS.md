@@ -121,3 +121,8 @@ User request: dropping a free point on empty space asks which card to make (Roun
 the dragged card's shape is pre-selected; Cancel makes none). The question is asked in the notifier before the
 history step starts, so cancelling leaves no undo step. The panel's test button and "PS:" line are removed now that
 the picker works.
+
+## 0023: Move an arrow end to another point of the same card by dragging
+A connected point dropped within about three point widths of another point position of its own card moves the
+arrow end(s) there (the point is created; the old one stays only if switched on). A free point dropped there just
+goes back, without the "which card?" question.
