@@ -1581,7 +1581,18 @@ LD.pointState = function () {
             LD.log("picker state for card " + sel[k].id + ": saved " + sel[k].mask + ", canvas " + masks[k] + ", point ids " + have.join(",") + " (+ = exists)");
         }
     } else LD.log("picker state: nothing selected (ids " + (function () { try { return LD.selectedIds().join(","); } catch (e) { return "?"; } })() + "), new cards " + masks[0]);
-    return "sel=" + sel.length + ";pts=" + LD.geo.pickerState(masks).join(",") + ";use=" + use.join(",") + ";ex=" + ex.join(",");
+    // plain-words summary for the panel's status line (no ";" or "=" in it)
+    var info;
+    if (sel.length) {
+        var nm = ""; try { nm = String(LD.textOf(sel[0].headId) || "card").split(/\r|\n/)[0]; } catch (eN) {}
+        info = "Picker: card '" + nm + "' (id " + sel[0].id + ") has " + LD.pointNames(masks[0]) + " (saved: " + LD.pointNames(sel[0].mask || "00000000") + ")" + (sel.length > 1 ? ", +" + (sel.length - 1) + " more cards" : "") + ".";
+    } else {
+        var names = [];
+        try { var ids0 = LD.selectedIds(); for (i = 0; i < ids0.length; i++) { var d0 = LD.layerDesc(ids0[i]); names.push(d0 ? d0.getString(LD.C("Nm  ")) : "?"); } } catch (eS) {}
+        info = "Picker: no card selected (selected layers: " + (names.length ? names.join(", ") : "none") + "). New cards get " + LD.pointNames(masks[0]) + ".";
+    }
+    info = info.replace(/[;=|]/g, " ");
+    return "sel=" + sel.length + ";pts=" + LD.geo.pickerState(masks).join(",") + ";use=" + use.join(",") + ";ex=" + ex.join(",") + ";info=" + info;
 };
 
 // Global text settings: every card's texts are rebuilt (words, frames, links, colours kept).

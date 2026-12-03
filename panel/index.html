@@ -233,7 +233,10 @@
         var p2 = split(r2);
         if (p2.kind === "OK" && seq === clickSeq) {
           parse(p2.text);
-          if (forcePicker || pickerFor !== lastSel) { applyPicker(); pickerFor = lastSel; forcePicker = false; }
+          if (forcePicker || pickerFor !== lastSel) {
+            applyPicker(); pickerFor = lastSel; forcePicker = false;
+            if (state.info && !busyNow) show(state.info, ""); // what Photoshop reported, in plain words
+          }
         }
         // what Photoshop reported, for troubleshooting the picker
         document.getElementById("pickdebug").textContent = "PS: " + (p2.kind === "OK" ? p2.text.replace(/;ex=.*$/, "").replace(/on/g, "1").replace(/off/g, "0").replace(/mixed/g, "m").replace(/,/g, "") : r2) + (seq === clickSeq ? "" : " (old, ignored)");
