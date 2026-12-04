@@ -84,14 +84,15 @@ $.global.LD_TEST_SHAPE = "round"; // answer "which card?" without a window
             ids.k1 = k1.id; ids.k2 = k2.id;
         });
 
-        step(tag + "toggle direction + child below", function () {
+        step(tag + "toggle direction + grandchild", function () {
             LD.toggleDirection();
             LD.selectIds([ids.k1]); LD.addChild();
             m = model();
             var k1 = LD.model.card(m, ids.k1), k3 = m.cards[m.cards.length - 1];
             check(tag + "direction is D", m.dir === "D");
-            check(tag + "grandchild below", k3.f.y > k1.f.y + k1.f.h, k3.f.y + " vs " + (k1.f.y + k1.f.h));
-            check(tag + "no overlap after child below", overlapFree(m));
+            // Add Child always goes right (decision 0012); the direction setting stays stored for the panel
+            check(tag + "grandchild right of its parent", k3.f.x > k1.f.x + k1.f.w, k3.f.x + " vs " + (k1.f.x + k1.f.w));
+            check(tag + "no overlap after grandchild", overlapFree(m));
             ids.k3 = k3.id;
         });
 
@@ -168,6 +169,7 @@ $.global.LD_TEST_SHAPE = "round"; // answer "which card?" without a window
 
         step(tag + "style presets + direction setter (panel)", function () {
             var first = model().cards[0];
+            LD.selectNone(); // with cards selected, Card style restyles them instead (decision 0025)
             check(tag + "setStyle returns ok", LD.setStyle("Dark", "L") === true && /Dark, size L/.test(LD.lastMessage), LD.lastMessage);
             LD.addCard("round");
             m = model();
@@ -255,7 +257,7 @@ $.global.LD_TEST_SHAPE = "round"; // answer "which card?" without a window
             // switching off a used point keeps it
             LD.selectIds([ids.diamond]); LD.togglePoint(6);
             m = model();
-            check(tag + "a used point can't be switched off", LD.exists(LD.model.card(m, ids.diamond).pointIds[6]) && /kept/.test(LD.lastMessage), LD.lastMessage);
+            check(tag + "a used point can't be switched off", LD.exists(LD.model.card(m, ids.diamond).pointIds[6]) && /locked/.test(LD.lastMessage), LD.lastMessage);
             // a connected point dropped near another point of the same card: the arrow end moves to that point
             var noteNow = LD.model.card(model(), ids.note), rightPos = LD.geo.pointPos(noteNow.f, noteNow.shape, 4);
             dragPoint(noteNow, 1, rightPos.x - 4, rightPos.y + 3);
@@ -341,9 +343,15 @@ $.global.LD_TEST_SHAPE = "round"; // answer "which card?" without a window
             m = model();
             var a = LD.model.card(m, ids.circle), b = null, k2;
             for (k2 = 0; k2 < m.cards.length; k2++) if (m.cards[k2].id !== a.id && !LD.model.linked(m, a.id, m.cards[k2].id)) { b = m.cards[k2]; break; }
-            // put b just right of a, 30 px lower, and connect a's right point to b's left point
-            var bf = LD.frameOf(b.shapeId);
-            LD.layerById(b.id).translate(new UnitValue(a.f.x + a.f.w + 140 - bf.x, "px"), new UnitValue(a.f.y + 30 - bf.y, "px"));
+            // move a and b to free space (Tidy never moves a card onto another, so b must not land on a card),
+            // b just right of a and 30 px lower, then connect a's right point to b's left point
+            var others = [];
+            for (k2 = 0; k2 < m.cards.length; k2++) if (m.cards[k2].id !== a.id && m.cards[k2].id !== b.id) others.push(m.cards[k2].f);
+            var bw = a.f.w + 140 + b.f.w + 40, bh = Math.max(a.f.h, b.f.h + 30) + 80;
+            var box = LD.geo.freeSpot(1500, 900, bw, bh, others);
+            var af = LD.frameOf(a.shapeId), bf = LD.frameOf(b.shapeId), ax = box.x + 20, ay = box.y + 40;
+            LD.layerById(a.id).translate(new UnitValue(ax - af.x, "px"), new UnitValue(ay - af.y, "px"));
+            LD.layerById(b.id).translate(new UnitValue(ax + a.f.w + 140 - bf.x, "px"), new UnitValue(ay + 30 - bf.y, "px"));
             LD.onEvent("move");
             m = model(); a = LD.model.card(m, a.id); b = LD.model.card(m, b.id);
             var t = { from: a.id, to: b.id, arrow: 0, fromPort: 4, toPort: 3 };
@@ -427,7 +435,10 @@ $.global.LD_TEST_SHAPE = "round"; // answer "which card?" without a window
                 LD.layerById(id).translate(new UnitValue(x - (d.x + d.w / 2), "px"), new UnitValue(y - (d.y + d.h / 2), "px"));
                 LD.selectIds([id]); LD.onEvent("move");
             }
-            LD.layerById(oldRoot).merge(); // the group becomes one pixel layer named "Diagram"
+            // like Ctrl+E on the group: it becomes one pixel layer named "Diagram" (the DOM's LayerSet.merge() fails
+            // in Photoshop (Beta) with "General Photoshop error", so use the menu command)
+            LD.selectId(oldRoot, false);
+            executeAction(stringIDToTypeID("mergeLayersNew"), new ActionDescriptor(), DialogModes.NO);
             LD.onEvent(); // the notifier must not fail
             LD.selectNone(); LD.addCard("rect");
             m = model();
@@ -437,6 +448,7 @@ $.global.LD_TEST_SHAPE = "round"; // answer "which card?" without a window
             LD.selectNone(); LD.addCard("round");
             var k = LD.model.card(model(), first.id);
             LD.selectIds([k.id]); LD.setPoint(4, true);
+            k = LD.model.card(model(), first.id); // read again: the point made by setPoint is in the new model
             var sec = model().cards[1];
             dragPointOf(k, 4, sec.f.x + sec.f.w / 2, sec.f.y + sec.f.h / 2);
             check(tag + "after merging, dragging a point connects again", model().links.length === 1, LD.lastMessage);
