@@ -2,6 +2,17 @@
 
 Newest at the top.
 
+## 2026-12-04 (PC: release zip and handover)
+- Done: release zip `dist/Live-Diagram-1.0.0.zip` (release/make-release.ps1, decision 0032): HOW TO INSTALL.txt,
+  Install.bat, an "Install by hand" folder with the ready Adobe\CEP\extensions\LiveDiagram tree and .reg files,
+  and the shortcut scripts. Install.bat now also works from the zip and waits while Photoshop is open; both copy
+  routes tested into temp folders. Release notes install text for the GitHub page (user publishes it). Merged
+  the session branch into main; handover rewritten; leftover prototype log removed.
+- Next: user attaches the zip to the GitHub release; a fresh install from the zip in Photoshop; then BACKLOG items
+  (Tidy hang, stale point after resize, two undos per move, speed).
+- Blockers: none (gh not installed: GitHub release made by hand).
+- Spec status: 001 done; 002 done; 003 parked; 004 done; 005 done.
+
 ## 2026-12-04 (PC: drop test in Photoshop)
 - Done: drove Photoshop (Beta) by mouse to test the 40 px drop reach: all cases pass (inside, 17/25/34 px connect,
   45 px asks, diamond box corner, own card, connected point kept / removed). Found and fixed: dragging an already
