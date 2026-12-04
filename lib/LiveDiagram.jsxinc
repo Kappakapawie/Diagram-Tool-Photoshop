@@ -28,11 +28,11 @@ LD.cfg = {
     noteFill: "#fff4b8",
     text: "#1b2733", bodyText: "#3d4b59",
     line: "#2b3a4a", lineWidth: 3, arrowGap: 6,
-    minLeg: 24,
+    minLeg: 24,                       // px, shortest straight piece of an elbow arrow (room for the head)
     dropReach: 40,                    // px, letting go of a point this close to a card's outline counts as on the card
     tidyMaxShift: 120,                // px, the most Tidy moves a card to line up its arrow
     dotRadius: 7,                     // px, connection point (drag it onto a card to connect)
-    newPoints: "00000010",            // points new cards get: bottom only (see LD.geo.GRID for the order)                       // px, shortest straight piece of an elbow arrow (room for the head)
+    newPoints: "00000010",            // points new cards get: bottom only (see LD.geo.GRID for the order)
     direction: "R"                    // default for new diagrams: R = children to the right, D = below
 };
 
