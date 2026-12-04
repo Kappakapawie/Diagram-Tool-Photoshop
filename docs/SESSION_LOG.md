@@ -7,10 +7,11 @@ Newest at the top.
   45 px asks, diamond box corner, own card, connected point kept / removed). Found and fixed: dragging an already
   selected point or card fired no Photoshop event; the panel's selection poll now catches it (decision 0029),
   verified by mouse (point after Cancel, point clicked first, selected card). JScript check of LD.selectionMoved
-  7/7 (Node isn't installed on the PC); Node test added. Photoshop runner: 192 OK / 12 FAIL, same without the fix.
-- Next: fix the 12 runner failures (BACKLOG), the display lag (arrows show only after a click), then the
-  docs/RELEASE_TEST.md checklist and v1.0.0.
-- Blockers: Node not installed on the PC (Node tests not run); COM runner fails for Photoshop (Beta) (run it by hand);
+  7/7 (Node isn't installed on the PC); Node test added. Photoshop runner: 12 FAIL, all outdated or broken checks in
+  the runner (BACKLOG); fixed, now 204 OK, ALL PASSED at 72 and 144 ppi (merged-group recovery confirmed).
+- Next: the display lag (arrows show only after a click), then the docs/RELEASE_TEST.md checklist and v1.0.0.
+- Blockers: Node not installed on the PC (Node tests not run); COM runner fails for Photoshop (Beta) (run
+  test/RunLiveTest.jsx by hand: File > Scripts > Browse);
   agent skills still not in .claude/skills/.
 - Spec status: 001 done except ticket 06 (display problem); 002 done; 003 parked; 004 done; 005 done.
 

@@ -2,11 +2,13 @@
 
 Format: `- [source, YYYY-MM-DD] item`, newest at the top.
 
-- [test run, 2026-12-04] Photoshop runner (test/RunLiveTest.jsx, Photoshop (Beta), run by hand: COM isn't registered
-  for the Beta): 192 OK, 12 FAIL, identical with and without decision 0029, so not caused by it. Failing at both
-  72 and 144 ppi: grandchild below (475 vs 625); document remembers style; new card uses the style (Dark 1.25 488);
-  a used point can't be switched off (got the "locked" message); tidy lines up the connected points (368.5 vs 392);
-  merged Diagram group ("General Photoshop error", "Select" not available, line 818). Blocks release v1.0.
+- [test run, 2026-12-04] FIXED: Photoshop runner had 12 FAIL (6 checks x 2 resolutions), all in the runner itself:
+  checks older than decisions 0012 (Add Child goes right), 0025 (Card style restyles the selected cards) and the
+  "locked" message; the Tidy check put its card on top of two others; LayerSet.merge() fails in Photoshop (Beta)
+  (now the Merge Group command); a stale card read before setPoint. Now 204 OK, ALL PASSED at 72 and 144 ppi, which
+  also confirms the merged-Diagram-group recovery.
+- [test run, 2026-12-04] Tidy can't move a card that already overlaps another card (every move counts as "onto a
+  card"), so overlapping cards stay crooked. Possible fix: only refuse moves that make a new overlap.
 - [user, 2026-12-03] Release v1.0: run docs/RELEASE_TEST.md on the PC, fix what fails, then tag
 - [user, 2026-12-03] Fixed: merging the Diagram group (it becomes a pixel layer with the same id) broke every action; now a new Diagram group is made
 - [test run, 2026-12-03] FIXED 2026-12-04 (decision 0029, panel poll): dragging a point that is already selected does nothing (no arrow, no "which card?"
