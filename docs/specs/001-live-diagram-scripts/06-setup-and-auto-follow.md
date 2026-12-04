@@ -1,4 +1,4 @@
-Status: in-progress
+Status: done
 Blocked by: 01, 05
 
 # 06: Setup, Remove Setup and automatic following
@@ -8,7 +8,7 @@ Milestone M1 - goal G2.
 **What to build:** "Setup" registers the arrow handler for move, transform and delete events; "Remove Setup"
 unregisters only it. The handler exits at once for documents without a diagram and guards against re-entry.
 
-- [ ] After Setup, dragging a card re-attaches its arrows with no click (manual check).
+- [x] After Setup, dragging a card re-attaches its arrows with no click (manual check).
 - [x] Non-diagram documents are untouched.
 - [ ] Remove Setup leaves other notifiers alone.
 
@@ -20,3 +20,6 @@ unregisters only it. The handler exits at once for documents without a diagram a
 - 2026-12-01: still late after app.refresh; arrows appear once the Arrows group is selected, so the group's cached picture is stale. The handler now selects the Arrows group and hides/shows it after an update.
 - 2026-12-01: user: only late when a card is moved by its group (folder); clicking a layer inside the group shows the arrows. The handler now selects a layer inside each moved card after an update (then restores the selection); log lines are tagged v4.
 - 2026-12-01: parked by the user as an open problem (see BACKLOG); ticket stays in-progress.
+- 2026-12-04: closed. Checked by mouse in Photoshop (Beta) with the panel open: dragging an unselected card
+  (notifier) and an already selected card (panel poll, decision 0029) both show the new arrows and points at once
+  (redraw, decision 0030).

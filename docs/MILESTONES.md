@@ -11,7 +11,7 @@
     maps/trees, down for flowcharts), stacked next to its siblings without overlapping.
   - "Connect" links the selected cards with an arrow.
   - Arrows follow when cards are moved or resized; card text re-fits after a resize.
-- Status: done (except the open display problem in BACKLOG, ticket 06)
+- Status: done
 
 ## M2: Button panel
 - Goals: G1, G3

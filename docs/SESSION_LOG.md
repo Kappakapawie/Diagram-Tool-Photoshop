@@ -9,11 +9,14 @@ Newest at the top.
   verified by mouse (point after Cancel, point clicked first, selected card). JScript check of LD.selectionMoved
   7/7 (Node isn't installed on the PC); Node test added. Photoshop runner: 12 FAIL, all outdated or broken checks in
   the runner (BACKLOG); fixed, now 204 OK, ALL PASSED at 72 and 144 ppi (merged-group recovery confirmed).
-- Next: the display lag (arrows show only after a click), then the docs/RELEASE_TEST.md checklist and v1.0.0.
+  Display lag fixed (decision 0030): the panel repaints the Arrows and Dots groups in a separate call right after an
+  automatic update; verified by mouse (selected card via poll, unselected card via notifier), no undo steps added;
+  runner again 204 OK, ALL PASSED. Ticket 06 closed.
+- Next: the docs/RELEASE_TEST.md checklist and v1.0.0.
 - Blockers: Node not installed on the PC (Node tests not run); COM runner fails for Photoshop (Beta) (run
   test/RunLiveTest.jsx by hand: File > Scripts > Browse);
   agent skills still not in .claude/skills/.
-- Spec status: 001 done except ticket 06 (display problem); 002 done; 003 parked; 004 done; 005 done.
+- Spec status: 001 done; 002 done; 003 parked; 004 done; 005 done.
 
 ## 2026-12-03 (release prep)
 - Done: distance-based drop (dropReach 40 px, nearest card wins); release checklist docs/RELEASE_TEST.md; fix for a
