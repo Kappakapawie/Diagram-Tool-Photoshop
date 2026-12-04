@@ -2,6 +2,9 @@
 
 Format: `- [source, YYYY-MM-DD] item`, newest at the top.
 
+- [test run, 2026-12-04] FIXED (decision 0030): arrows and points showed late after an automatic update (display
+  part of the open problem below). The panel now repaints the Arrows and Dots groups right after the update;
+  verified by mouse for a dragged selected card (poll) and a dragged unselected card (notifier).
 - [test run, 2026-12-04] FIXED: Photoshop runner had 12 FAIL (6 checks x 2 resolutions), all in the runner itself:
   checks older than decisions 0012 (Add Child goes right), 0025 (Card style restyles the selected cards) and the
   "locked" message; the Tidy check put its card on top of two others; LayerSet.merge() fails in Photoshop (Beta)
@@ -28,7 +31,7 @@ Format: `- [source, YYYY-MM-DD] item`, newest at the top.
 - [grill, 2026-12-01] Later: sections inside sections (nesting); card layout templates (reusable card designs)
 - [user, 2026-12-01] Printer pop-up: cause found (whole document descriptor read when getting the selection, 3.7 s); fixed by reading single properties (decision 0009) - confirmed fixed by the user.
 - [grill, 2026-12-01] Possible fix for the open display problem: panel-driven arrow following (user chose buttons only for M2)
-- [user, 2026-12-01] OPEN PROBLEM (blocks closing ticket 06 / G2): after moving a card by its group (folder), the
+- [user, 2026-12-01] FIXED 2026-12-04 (decision 0030). Was: OPEN PROBLEM (blocks closing ticket 06 / G2): after moving a card by its group (folder), the
   arrows are updated at once (events.log: "move updated N card(s)") but Photoshop only shows them after the user
   clicks a layer inside the group. Tried: app.refresh(), hide/show + select the Arrows group, selecting a layer
   inside the moved card (v4/v5, not confirmed by the user). Busy progress bar added (v5, not confirmed).

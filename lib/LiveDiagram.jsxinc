@@ -1314,6 +1314,38 @@ LD.appBusy = function () {
     try { return app.getCustomOptions(LD.BUSY_KEY).getDouble(LD.S("until")) > new Date().getTime(); } catch (e) { return false; }
 };
 
+// Display lag: after the automatic update (notifier or panel poll) Photoshop often keeps showing the old picture of
+// the Arrows and Dots groups until the next click. Hiding and showing them again does make it repaint, but only in a
+// separate script call after the update (tried inside the update: no effect). So the update only sets this app-wide
+// flag, and the panel calls LD.kickRedraw shortly afterwards.
+LD.REDRAW_KEY = "LiveDiagramRedraw-7f3a";
+LD.wantRedraw = function (on) {
+    try { var d = new ActionDescriptor(); d.putBoolean(LD.S("want"), !!on); app.putCustomOptions(LD.REDRAW_KEY, d, false); } catch (e) {}
+};
+LD.redrawWanted = function () {
+    try { return app.getCustomOptions(LD.REDRAW_KEY).getBoolean(LD.S("want")); } catch (e) { return false; }
+};
+LD.setVisibleId = function (id, on) { // by id, so the selection stays as it is
+    var desc = new ActionDescriptor(), list = new ActionList(), ref = new ActionReference();
+    ref.putIdentifier(LD.C("Lyr "), id);
+    list.putReference(ref);
+    desc.putList(LD.C("null"), list);
+    executeAction(LD.C(on ? "Shw " : "Hd  "), desc, DialogModes.NO);
+};
+LD.kickRedraw = function () {
+    if (!LD.redrawWanted() || $.global.LD_BUSY || LD.appBusy()) return false;
+    LD.wantRedraw(false);
+    if (!app.documents.length || !LD.hasDiagram()) return false;
+    var m = LD.load(), ids = m ? [m.arrowsSet, m.dotsSet] : [], did = [];
+    for (var i = 0; i < ids.length; i++) {
+        var d = ids[i] ? LD.layerDesc(ids[i]) : null;
+        if (!d || !d.getBoolean(LD.S("visible"))) continue; // hidden on purpose (e.g. points switched off): leave it
+        try { LD.setVisibleId(ids[i], false); LD.setVisibleId(ids[i], true); did.push(i ? "dots" : "arrows"); } catch (e) { LD.log("redraw failed: " + e); }
+    }
+    LD.log("redraw " + (did.join("+") || "-"));
+    return did.length > 0;
+};
+
 LD.history = function () {
     if (LD.ctx.ran) return;
     LD.ctx.ran = true;
@@ -2017,6 +2049,7 @@ LD.onEvent = function (eventName) {
         var n = 0;
         LD.touched = "";
         LD.run("Fix Arrows", function (m2) { n = LD.sync(m2, false); if (n) LD.touchArrows(m2); }, { needDiagram: true, busyText: "Updating arrows" });
+        if (n) LD.wantRedraw(true); // the panel repaints the groups right after (LD.kickRedraw)
         LD_QUIET = q;
         // A script run by a notifier changes the document but Photoshop doesn't repaint until the next click
         // (seen in the user's event log), so force a redraw.

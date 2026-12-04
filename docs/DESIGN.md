@@ -34,6 +34,9 @@ Vision in `README.md`.
 - **Panel poll as a backup trigger:** Photoshop sends no event when the Move tool drags a layer that was already
   selected, so the panel's once-a-second selection check also asks whether a selected point or card moved
   (`LD.pollMoved`, selected layers only) and then runs the same update as the notifier.
+- **Redraw after an automatic update:** Photoshop doesn't repaint script changes made in an event handler, so the
+  update sets a "redraw wanted" flag and the panel, in a separate call, hides and shows the Arrows and Dots groups
+  (`LD.kickRedraw`, by layer id: selection and history untouched).
 - **Global text** (fonts + sizes) per document; **Export PNG** hides the points while saving a copy.
 - **Panel stays in step:** it registers for Photoshop's select / move / transform / make / delete events and refreshes
   its state shortly after each (after the automatic update ran); picker clicks show the new colour at once.

@@ -339,6 +339,7 @@
       if (busyNow || document.hidden) return;
       host("LDP.selectionKey()", function (r) {
         var key = split(r).text;
+        if (/\|moved$/.test(key)) setTimeout(function () { host("LDP.kick()", function () {}); }, 150); // repaint after the update (display lag)
         if (lastSel === null) { lastSel = key; if (pickerFor === null) pickerFor = key; return; } // first look: the squares already show this selection
         if (key !== lastSel && !busyNow) { lastSel = key; refresh(); } else lastSel = key;
       });
@@ -353,7 +354,7 @@
       var tid = function (c) { return ((c.charCodeAt(0) << 24) >>> 0) + (c.charCodeAt(1) << 16) + (c.charCodeAt(2) << 8) + c.charCodeAt(3); };
       cep.addEventListener("com.adobe.PhotoshopJSONCallback" + EXT, function () {
         clearTimeout(timer);
-        timer = setTimeout(function again() { if (busyNow) { timer = setTimeout(again, 300); return; } refresh(); }, 400);
+        timer = setTimeout(function again() { if (busyNow) { timer = setTimeout(again, 300); return; } host("LDP.kick()", function () { refresh(); }); }, 400);
       });
       cep.dispatchEvent({ type: "com.adobe.PhotoshopRegisterEvent", scope: "APPLICATION", appId: "PHXS", extensionId: EXT,
                           data: ["slct", "move", "Trnf", "Mk  ", "Dlt "].map(tid).join(",") });

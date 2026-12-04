@@ -163,3 +163,11 @@ point stayed where it was let go (after Cancel in "which card?", or after clicki
 check (every 0.9 s) now also runs LD.pollMoved: if a selected point is away from its spot or a selected card's frame
 changed, it runs the same update as the notifier. Only the selected layers are read, so it stays cheap; it needs the
 panel open (a script-only setup still relies on the notifier).
+
+## 0030: A separate redraw call fixes the display lag
+After an automatic update Photoshop kept showing the old arrows and points until the next click. Hiding and
+showing the Arrows and Dots groups makes it repaint, but only in a separate script call after the update (inside the
+update it had no effect; app.refresh, history and reselect tricks did nothing). So an update that changed something
+sets an app-wide "redraw wanted" flag and the panel calls LD.kickRedraw right after (its selection check and its
+event refresh): Action Manager hide/show by id, so the selection stays and no undo step is added. Needs the panel
+open; with it closed, notifier updates started by a click already showed correctly in the test.

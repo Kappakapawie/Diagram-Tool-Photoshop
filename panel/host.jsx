@@ -131,6 +131,7 @@ LDP.fonts = function (start, count) {
 LDP.selectionKey = function () {
     if (!LDP.loaded()) return "OK|";
     var moved = false;
+    try { $.global.LD.kickRedraw(); } catch (eK) {} // an update since the last check (separate call: see LD.kickRedraw)
     try { moved = $.global.LD.pollMoved(); } catch (e0) { $.global.LD_BUSY = false; }
     try { return "OK|" + $.global.LD.selectionKey() + (moved ? "|moved" : ""); } catch (e) { return "OK|"; }
 };
@@ -138,3 +139,10 @@ LDP.selectionKey = function () {
 LDP.setPoint = function (i, on) { return LDP.call("setPoint", i, on); };
 
 LDP.tidy = function () { return LDP.call("tidy"); };
+
+
+// Repaint the Arrows and Dots groups if an automatic update asked for it (LD.kickRedraw; display lag).
+LDP.kick = function () {
+    if (!LDP.loaded()) return "OK|";
+    try { return "OK|" + ($.global.LD.kickRedraw() ? "redrawn" : ""); } catch (e) { return "OK|"; }
+};
