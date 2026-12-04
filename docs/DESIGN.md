@@ -37,6 +37,8 @@ Vision in `README.md`.
 - **Redraw after an automatic update:** Photoshop doesn't repaint script changes made in an event handler, so the
   update sets a "redraw wanted" flag and the panel, in a separate call, hides and shows the Arrows and Dots groups
   (`LD.kickRedraw`, by layer id: selection and history untouched).
+- **Selection is the user's:** every action restores the selection it started with (nothing stays nothing); when
+  it replaces the selected layers (restyle) it selects the same cards again.
 - **Global text** (fonts + sizes) per document; **Export PNG** hides the points while saving a copy.
 - **Panel stays in step:** it registers for Photoshop's select / move / transform / make / delete events and refreshes
   its state shortly after each (after the automatic update ran); picker clicks show the new colour at once.

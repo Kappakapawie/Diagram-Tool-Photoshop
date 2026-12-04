@@ -1366,6 +1366,7 @@ LD.inner = function () {
         if (ctx.deselect) LD.selectNone();
         else if (ctx.select && ctx.select.length) LD.selectIds(ctx.select);
         else if (ctx.sel.length) LD.selectIds(ctx.sel);
+        else LD.selectNone(); // nothing was selected: keep it so (layerById on the way selected groups)
         LD.mark("select");
     } catch (e) {
         ctx.err = e + (e.line ? " (line " + e.line + ")" : "");
@@ -1616,7 +1617,7 @@ LD.flip = function () {
 
 LD.setDots = function (on) {
     if (!app.documents.length || !LD.hasDiagram()) { LD.msg("Points appear once the document has cards."); return false; }
-    var ok = LD.run("Show Points", function (m) { m.dots = !!on; LD.layerById(m.dotsSet).visible = m.dots; }, { needDiagram: true });
+    var ok = LD.run("Show Points", function (m) { m.dots = !!on; LD.setVisibleId(m.dotsSet, m.dots); }, { needDiagram: true }); // by id: the selection stays
     if (ok) LD.msg(on ? "Points shown: drag one onto a card to connect." : "Points hidden.");
     return ok;
 };
@@ -1669,7 +1670,8 @@ LD.setStyle = function (theme, size) {
     var ok = LD.run("Card Style", function (m, ctx) {
         var sel = LD.selectedCards(m, ctx.sel);
         if (!sel.length) { m.theme = theme; m.size = size; return; }
-        for (var i = 0; i < sel.length; i++) LD.restyleCard(m, sel[i], theme, LD.sizes[size]);
+        ctx.select = []; // restyling makes new layers, so the old selection is gone: select the restyled cards
+        for (var i = 0; i < sel.length; i++) { LD.restyleCard(m, sel[i], theme, LD.sizes[size]); ctx.select.push(sel[i].id); }
         text = "Restyled " + sel.length + " card" + (sel.length === 1 ? "" : "s") + ": " + theme + ", size " + size + ".";
         LD.touchDots(m);
     }, { needDiagram: true });
@@ -1756,8 +1758,8 @@ LD.pointsDrawn = function (c) {
     return out.length ? out.join(", ") + " point" + (out.length === 1 ? "" : "s") : "no points";
 };
 
-LD.touchDots = function (m) {
-    try { var g = LD.layerById(m.dotsSet), v = g.visible; g.visible = !v; g.visible = v; } catch (e) {}
+LD.touchDots = function (m) { // hide and show by id: going through layerById would leave the Dots group selected
+    try { var d = m.dotsSet ? LD.layerDesc(m.dotsSet) : null; if (d && d.getBoolean(LD.S("visible"))) { LD.setVisibleId(m.dotsSet, false); LD.setVisibleId(m.dotsSet, true); } } catch (e) {}
 };
 
 // Picker square i was switched to `on` (true/false) in the panel: make exactly that so, for the selected cards, or
@@ -1897,14 +1899,14 @@ LD.exportPng = function (file) {
         if (!file) { LD.msg("Export cancelled."); return false; }
     }
     if (!/\.png$/i.test(file.name)) file = new File(file.fsName + ".png");
+    var sel = []; try { sel = LD.selectedIds(); } catch (e1) {} // before layerById, which selects the Dots group
     var dots = m && LD.exists(m.dotsSet) ? LD.layerById(m.dotsSet) : null, wasVisible = dots ? dots.visible : false;
-    var sel = []; try { sel = LD.selectedIds(); } catch (e1) {}
     try {
         if (dots) dots.visible = false;
         doc.saveAs(file, new PNGSaveOptions(), true, Extension.LOWERCASE);
     } finally {
         if (dots) dots.visible = wasVisible;
-        LD.selectIds(sel);
+        if (sel.length) LD.selectIds(sel); else LD.selectNone();
     }
     LD.msg("Exported " + file.name + ".");
     LD.lastExport = file;

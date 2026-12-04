@@ -144,7 +144,9 @@ $.global.LD_TEST_SHAPE = "round"; // answer "which card?" without a window
             var c = LD.model.card(model(), ids.rect);
             LD.layerById(ids.rect).name = "renamed by hand";
             LD.layerById(c.headId).textItem.contents = "Boss fight";
+            LD.selectNone();
             LD.fixArrows();
+            check(tag + "fix arrows leaves nothing selected", LD.selectedIds().length === 0, "ids " + LD.selectedIds().join(","));
             check(tag + "card survives rename", LD.model.card(model(), ids.rect) !== null);
             check(tag + "group renamed after headline", LD.layerById(ids.rect).name === "Boss fight", LD.layerById(ids.rect).name);
         });
@@ -184,6 +186,8 @@ $.global.LD_TEST_SHAPE = "round"; // answer "which card?" without a window
             var other = LD.model.card(model(), ids.rect);
             LD.selectIds([first.id]);
             check(tag + "restyle the selected card", LD.setStyle("Mint", "L") === true && /Restyled 1 card/.test(LD.lastMessage), LD.lastMessage);
+            var rs = LD.selectedCards(model(), LD.selectedIds());
+            check(tag + "restyled card stays selected (not the Dots group)", rs.length === 1 && rs[0].id === first.id, rs.length + " card(s), ids " + LD.selectedIds().join(","));
             m = model();
             var fc = LD.model.card(m, first.id);
             check(tag + "selected card got the style", fc.theme === "Mint" && fc.scale === 1.25, fc.theme + " " + fc.scale);
@@ -323,7 +327,9 @@ $.global.LD_TEST_SHAPE = "round"; // answer "which card?" without a window
             LD.selectIds([ids.note]); LD.addCard("circle");
             m = model(); l = linkOf(m, ids.diamond, ids.note); note = LD.model.card(m, ids.note);
             check(tag + "arrow keeps its points after a shape change", l.fromPort === 6 && l.toPort === 1 && placed(note, 1));
+            LD.selectNone();
             LD.setDots(false);
+            check(tag + "hiding points leaves nothing selected", LD.selectedIds().length === 0, "ids " + LD.selectedIds().join(","));
             check(tag + "hide points", LD.layerById(model().dotsSet).visible === false);
             LD.setDots(true);
         });
@@ -356,7 +362,9 @@ $.global.LD_TEST_SHAPE = "round"; // answer "which card?" without a window
             m = model(); a = LD.model.card(m, a.id); b = LD.model.card(m, b.id);
             var t = { from: a.id, to: b.id, arrow: 0, fromPort: 4, toPort: 3 };
             LD.run("test link", function (mm) { mm.links.push(t); LD.syncPoints(mm, LD.model.card(mm, a.id)); LD.syncPoints(mm, LD.model.card(mm, b.id)); LD.drawArrow(mm, t); }, { needDiagram: true });
+            LD.selectNone();
             check(tag + "tidy runs", LD.tidy() === true, LD.lastMessage);
+            check(tag + "tidy leaves nothing selected", LD.selectedIds().length === 0, "ids " + LD.selectedIds().join(","));
             m = model(); a = LD.model.card(m, a.id); b = LD.model.card(m, b.id);
             var pa = LD.geo.pointPos(a.f, a.shape, 4), pb = LD.geo.pointPos(b.f, b.shape, 3);
             check(tag + "tidy lines up the connected points", Math.abs(pa.y - pb.y) < 2, pa.y + " vs " + pb.y);
@@ -374,7 +382,10 @@ $.global.LD_TEST_SHAPE = "round"; // answer "which card?" without a window
         step(tag + "export png", function () {
             var f = new File(outDir + "/export-" + res + ".png");
             if (f.exists) f.remove();
+            var keep = model().cards[0].id;
+            LD.selectIds([keep]);
             check(tag + "export writes a png", LD.exportPng(f) === true && f.exists);
+            check(tag + "export keeps the selection", LD.selectedIds().join(",") === String(keep), "ids " + LD.selectedIds().join(","));
             check(tag + "points visible again after export", LD.layerById(model().dotsSet).visible === true);
         });
 

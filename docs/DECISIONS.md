@@ -171,3 +171,9 @@ update it had no effect; app.refresh, history and reselect tricks did nothing). 
 sets an app-wide "redraw wanted" flag and the panel calls LD.kickRedraw right after (its selection check and its
 event refresh): Action Manager hide/show by id, so the selection stays and no undo step is added. Needs the panel
 open; with it closed, notifier updates started by a click already showed correctly in the test.
+
+## 0031: An action never leaves a different selection behind
+Release test: Card Style, Tidy, Show Points, Fix Arrows and Export left the Diagram or Dots group selected (selecting
+by layer on the way), so the next panel click acted on the wrong thing. Now an action that started with nothing
+selected ends with nothing selected, restyled cards are selected again (their layers are new), and points are hidden
+and shown by id. Runner checks cover it.
