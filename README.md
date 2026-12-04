@@ -3,6 +3,12 @@
 ExtendScript (`.jsx`) scripts for drawing diagrams in Photoshop. No install, no plugins and no developer mode
 needed; they run in any Photoshop from CS6 to the current version.
 
+**Easiest install (Windows):** on the GitHub *Releases* page download **`Live-Diagram-<version>.zip`**
+(not "Source code"), unzip it and follow `HOW TO INSTALL.txt`: close Photoshop, double-click `Install.bat`, open
+*Window → Extensions (legacy) → Live Diagram*. The zip also has an *Install by hand* folder (no script: a ready
+`Adobe` folder to drag into `%APPDATA%` and a `.reg` file) and the shortcut scripts. Build the zip with
+`powershell -ExecutionPolicy Bypass -File release\make-release.ps1` (writes `dist\`).
+
 **Run:** Photoshop → *File → Scripts → Browse…* → pick the `.jsx` file.
 **Install permanently:** copy the files into Photoshop's `Presets/Scripts` folder (e.g.
 `C:\Program Files\Adobe\Adobe Photoshop 2026\Presets\Scripts` or

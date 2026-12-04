@@ -1,0 +1,72 @@
+LIVE DIAGRAM __VER__ - HOW TO INSTALL
+=====================================
+
+Live diagrams inside Photoshop: cards, and arrows that stay attached when you move them.
+Needs Photoshop 2021 or newer on Windows. It does not matter where Photoshop is installed.
+No admin rights, no Creative Cloud app, no plugin store.
+
+
+THE EASY WAY (about 1 minute)
+-----------------------------
+1. Close Photoshop.
+2. Double-click  Install.bat  (in this folder).
+   If Windows asks "Do you want to run this file?", click Run.
+   If a blue "Windows protected your PC" box appears, click "More info", then "Run anyway".
+3. When the black window says Done, press any key to close it.
+4. Start Photoshop and open:  Window > Extensions (legacy) > Live Diagram
+5. In the panel, switch on "Keep arrows attached".
+
+That's it. Click a card shape in the panel to add your first card.
+
+
+WHAT INSTALL.BAT DOES
+---------------------
+It is a short text file: right-click it and choose "Edit" to read it before you run it.
+It does only this:
+ - Copies the panel to your own user folder:
+     %APPDATA%\Adobe\CEP\extensions\LiveDiagram
+   (an older copy there is replaced). It does not touch the Photoshop folder.
+ - Turns on one Photoshop setting, for your Windows user only, that lets Photoshop
+   load panels which are not signed by Adobe ("PlayerDebugMode"). Note: this also
+   lets other unsigned panels load.
+It goes online for nothing and changes nothing else.
+
+
+THE BY-HAND WAY (no script)
+---------------------------
+1. Close Photoshop.
+2. Open the folder  "Install by hand"  (in this folder).
+3. Double-click  "Allow unsigned panels.reg", then click Yes and OK.
+   (This is the same Photoshop setting as above.)
+4. Press Windows key + R, type  %APPDATA%  and press Enter.
+   A folder called "Roaming" opens.
+5. Drag the  Adobe  folder from "Install by hand" into that "Roaming" folder.
+   Windows adds the panel to the Adobe folder that is already there; nothing of
+   yours is replaced. (If it asks to replace files, it is an older Live Diagram:
+   click "Replace".)
+6. Start Photoshop and open:  Window > Extensions (legacy) > Live Diagram
+   In the panel, switch on "Keep arrows attached".
+
+
+KEYBOARD SHORTCUTS (optional)
+-----------------------------
+Every action is also a script you can give a key:
+1. Copy the folder  "Shortcut scripts (optional)"  into your Photoshop's
+   Presets\Scripts folder, for example
+     C:\Program Files\Adobe\Adobe Photoshop 2025\Presets\Scripts
+   (Windows asks for permission there: click Continue.) Restart Photoshop.
+2. Edit > Keyboard Shortcuts... > Shortcuts For: Application Menus
+   > open File > Scripts > click a "Diagram - ..." script > press the keys > Accept.
+
+
+UPDATING
+--------
+Download the new version, unzip it, close Photoshop and run its Install.bat
+(or do the by-hand way again).
+
+
+UNINSTALLING
+------------
+Close Photoshop and double-click  Uninstall.bat.
+By hand: delete the folder  %APPDATA%\Adobe\CEP\extensions\LiveDiagram
+and double-click  "Install by hand\Undo allow unsigned panels.reg".

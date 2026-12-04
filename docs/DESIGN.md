@@ -11,6 +11,9 @@ Vision in `README.md`.
   runs after every move/transform and re-routes the arrows of diagram cards it touched; anything else is ignored.
 - **Optional CEP panel later** (buttons that call the same scripts, installed by copying a folder + one registry
   key). It is only a convenience shell: if Photoshop ever refuses to load it, everything still works.
+- **Release zip** (`release/make-release.ps1` -> `dist/Live-Diagram-<version>.zip`): `HOW TO INSTALL.txt`,
+  `Install.bat` / `Uninstall.bat`, an *Install by hand* folder (a ready `Adobe\CEP\extensions\LiveDiagram` tree to
+  drag into `%APPDATA%`, plus `.reg` files for the registry key) and *Shortcut scripts (optional)* (decision 0032).
 - **Cards** are groups of plain layers: a vector shape, a headline text layer and a smaller body text layer
   (lorem ipsum placeholder). Arrows are vector shape layers. Everything stays editable without the plugin.
 - **Connections** are remembered by the panel from layer data, so they survive hand edits (moves, renames).

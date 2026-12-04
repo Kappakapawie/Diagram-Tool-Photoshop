@@ -177,3 +177,10 @@ Release test: Card Style, Tidy, Show Points, Fix Arrows and Export left the Diag
 by layer on the way), so the next panel click acted on the wrong thing. Now an action that started with nothing
 selected ends with nothing selected, restyled cards are selected again (their layers are new), and points are hidden
 and shown by id. Runner checks cover it.
+
+## 0032: Releases ship a ready-to-install zip
+Installing from GitHub's source zip meant reading the README, and some users don't trust running a .bat. The
+release now has its own zip (release/make-release.ps1): HOW TO INSTALL.txt, Install.bat, an "Install by hand"
+folder whose Adobe\CEP\extensions\LiveDiagram path is dragged into %APPDATA% as is (no folders to make) plus .reg
+files for the one setting, and the shortcut scripts. Install.bat copies from that folder when present, else from
+panel + lib (git clone), and waits while Photoshop is open. No signed .zxp (needs a certificate and an extra tool).
