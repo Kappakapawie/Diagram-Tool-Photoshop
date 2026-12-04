@@ -71,6 +71,7 @@ and edit the file without the scripts.
    F3 Add Child, F4 Connect, F5 Add Note, F6 Toggle Direction, F7 Fix Arrows.
 
 **Letting go of a point** counts as on a card when you're inside it or within about 40 px of it (`dropReach` in the settings); the nearest card wins.
+Dragging a point or card that is already selected also works while the panel is open: Photoshop doesn't report that drag, so the panel checks about once a second and updates then.
 
 **Connection points:** cards have up to 8 points (top-left ... bottom-right); new cards get only a bottom point,
 switch more on with the panel's point picker. Drag a point with the Move tool (Auto-Select on) onto another card:

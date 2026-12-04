@@ -389,6 +389,29 @@ test('drop reach: inside, just outside, far away, and the nearest card wins', ()
   }
 });
 
+test('selection poll: a selected point or card that moved without an event is noticed', () => {
+  const m = LD.model.empty(), f = Object.assign({ x: 100, y: 100 }, G.sizeFor('round'));
+  const c = { id: 10, shape: 'round', scale: 1, shapeId: 11, headId: 12, bodyId: 13, f, pointIds: [0, 0, 0, 0, 0, 0, 20, 0] };
+  m.cards.push(c);
+  const r = Math.round(LD.cfg.radius), home = G.pointFrame(f, 'round', 6, 1, r), frames = {};
+  const reset = () => { frames[11] = Object.assign({}, f); frames[20] = Object.assign({}, home); };
+  const old = LD.frameOf;
+  LD.frameOf = id => frames[id] || null;
+  try {
+    reset();
+    assert.strictEqual(LD.selectionMoved(m, [20]), false, 'point at home');
+    assert.strictEqual(LD.selectionMoved(m, [11]), false, 'card in place');
+    assert.strictEqual(LD.selectionMoved(m, [999]), false, 'not a diagram layer');
+    frames[20] = Object.assign({}, home, { x: home.x + 2 });
+    assert.strictEqual(LD.selectionMoved(m, [20]), false, 'point nudged by less than its size');
+    frames[20] = Object.assign({}, home, { x: home.x - 300, y: home.y - 200 });
+    assert.strictEqual(LD.selectionMoved(m, [20]), true, 'point dragged away');
+    reset(); frames[11] = Object.assign({}, f, { x: f.x + 50 });
+    assert.strictEqual(LD.selectionMoved(m, [11]), true, 'card moved');
+    assert.strictEqual(LD.selectionMoved(m, [999, 11]), true, 'card moved, among other selected layers');
+  } finally { LD.frameOf = old; }
+});
+
 test('flip rule on 5 selected elements (A->B->C, D->E)', () => {
   const m = LD.model.empty();
   'ABCDE'.split('').forEach((n, i) => m.cards.push({ id: 10 * (i + 1), shape: 'rect', shapeId: 10 * (i + 1) + 1, headId: 10 * (i + 1) + 2, bodyId: 10 * (i + 1) + 3, dotId: 10 * (i + 1) + 4, f: { x: 0, y: 0, w: 1, h: 1 } }));

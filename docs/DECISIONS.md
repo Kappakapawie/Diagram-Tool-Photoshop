@@ -156,3 +156,10 @@ User: the target was too small (inside the shape or exactly on a dot). Now the d
 bounding box is nearest, if within dropReach (40 px, scaled with the card); the corners of a diamond's or circle's
 box count. Several cards within reach: the nearest wins, including the dragged point's own card ("back").
 Only when no card is within reach is it empty space (ask which card / disconnect).
+
+## 0029: The panel polls for moves Photoshop doesn't report
+Test run in Photoshop (Beta): dragging a point or card that is already selected fires no notifier event, so the
+point stayed where it was let go (after Cancel in "which card?", or after clicking it first). The panel's selection
+check (every 0.9 s) now also runs LD.pollMoved: if a selected point is away from its spot or a selected card's frame
+changed, it runs the same update as the notifier. Only the selected layers are read, so it stays cheap; it needs the
+panel open (a script-only setup still relies on the notifier).

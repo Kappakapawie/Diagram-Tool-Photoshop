@@ -126,9 +126,13 @@ LDP.fonts = function (start, count) {
     try { return "OK|" + $.global.LD.fontList(start, count); } catch (e) { return "ERR|could not read the installed fonts: " + e; }
 };
 
+// Called about once a second. Also catches a selected point or card that was moved without Photoshop telling the
+// notifier (LD.pollMoved); then "|moved" makes the key differ, so the panel refreshes the picker.
 LDP.selectionKey = function () {
     if (!LDP.loaded()) return "OK|";
-    try { return "OK|" + $.global.LD.selectionKey(); } catch (e) { return "OK|"; }
+    var moved = false;
+    try { moved = $.global.LD.pollMoved(); } catch (e0) { $.global.LD_BUSY = false; }
+    try { return "OK|" + $.global.LD.selectionKey() + (moved ? "|moved" : ""); } catch (e) { return "OK|"; }
 };
 
 LDP.setPoint = function (i, on) { return LDP.call("setPoint", i, on); };

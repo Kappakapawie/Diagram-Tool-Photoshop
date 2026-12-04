@@ -1935,6 +1935,33 @@ LD.log = function (line) {
     } catch (e) {}
 };
 
+// Did a selected point or card move without the update running? Photoshop sends no event when the Move tool drags
+// a layer that was already selected (seen in Photoshop (Beta): after Cancel in the "which card?" window, or after
+// clicking a point first), so the panel asks this about once a second. Cheap: only the selected layers are looked at.
+LD.selectionMoved = function (m, ids) {
+    for (var i = 0; i < ids.length; i++) {
+        var pt = LD.model.pointOfLayer(m, ids[i]);
+        if (pt) { if (LD.pointDrop(pt.card, pt.index)) return true; continue; }
+        var c = LD.model.cardOfLayer(m, ids[i]);
+        if (!c) continue;
+        var f = LD.frameOf(c.shapeId);
+        if (!f || f.x !== c.f.x || f.y !== c.f.y || Math.abs(f.w - c.f.w) > 1 || Math.abs(f.h - c.f.h) > 1) return true;
+    }
+    return false;
+};
+
+// Panel poll: run the automatic update for a move Photoshop didn't report. Returns true if it ran.
+LD.pollMoved = function () {
+    if (!app.documents.length || $.global.LD_BUSY) return false;
+    var ids = []; try { ids = LD.selectedIds(); } catch (e) {}
+    if (!ids.length || !LD.hasDiagram() || LD.appBusy() || !LD.followOn()) return false;
+    var m = LD.load();
+    if (!m || !LD.selectionMoved(m, ids)) return false;
+    LD.log("poll: a selected layer moved without a Photoshop event");
+    LD.onEvent("poll");
+    return true;
+};
+
 LD.onEvent = function (eventName) {
     var ev = eventName || "?";
     if ($.global.LD_BUSY) { LD.log(ev + " skipped (busy)"); return; }
