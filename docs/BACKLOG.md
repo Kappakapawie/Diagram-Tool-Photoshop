@@ -21,7 +21,7 @@ Format: `- [source, YYYY-MM-DD] item`, newest at the top.
   also confirms the merged-Diagram-group recovery.
 - [test run, 2026-12-04] Tidy can't move a card that already overlaps another card (every move counts as "onto a
   card"), so overlapping cards stay crooked. Possible fix: only refuse moves that make a new overlap.
-- [user, 2026-12-03] Release v1.0: run docs/RELEASE_TEST.md on the PC, fix what fails, then tag
+- [user, 2026-12-03] DONE 2026-12-04: Release v1.0: run docs/RELEASE_TEST.md on the PC, fix what fails, then tag (v1.0.0, CHANGELOG.md)
 - [user, 2026-12-03] Fixed: merging the Diagram group (it becomes a pixel layer with the same id) broke every action; now a new Diagram group is made
 - [test run, 2026-12-03] FIXED 2026-12-04 (decision 0029, panel poll): dragging a point that is already selected does nothing (no arrow, no "which card?"
   window); the point stays where it was let go, away from its card. Photoshop (Beta) sends no notifier event for that

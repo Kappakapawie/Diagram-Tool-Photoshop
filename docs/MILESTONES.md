@@ -53,7 +53,7 @@
 - Done when: dragging a card's connector dot onto another card makes an arrow (onto empty space: a new connected
   card); the shape buttons change selected cards instead of adding; a Flip button reverses selected arrows; dots
   can be hidden.
-- Status: active
+- Status: done (checked in the v1.0 release test, 2026-12-04)
 
 ## M6: Connection points, global text, export
 - Goals: G1, G2, G3
@@ -62,3 +62,8 @@
   panel drops "Children go", renames "Arrows follow" to "Keep arrows attached", and has Export (clean PNG) next to
   a Show points switch.
 - Status: done (verified by the user in Photoshop; Tidy and drag refinements added)
+
+## Release v1.0.0
+- Done when: the release checklist (docs/RELEASE_TEST.md) passes on the PC, the panel version is 1.0.0, release
+  notes are in CHANGELOG.md, and v1.0.0 is tagged with a GitHub release.
+- Status: done (2026-12-04)

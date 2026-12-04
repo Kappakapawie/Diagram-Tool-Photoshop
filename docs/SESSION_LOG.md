@@ -16,7 +16,8 @@ Newest at the top.
   (Card Style, Tidy, Show Points, Fix Arrows and Export left the Diagram or Dots group selected; decision 0031);
   runner 214 OK, ALL PASSED. Open, not blocking: one 100 s hang after a Tidy (not reproduced), a stale point after a
   resize, two undo steps per mouse move, slow Add Card (~5 s) (BACKLOG).
-- Next: decide on the open items, then version 1.0.0 (panel/CSXS/manifest.xml), release notes, tag v1.0.0.
+  Released v1.0.0: panel version 1.0.0, CHANGELOG.md, tag v1.0.0 and a GitHub release (on this branch, not main).
+- Next: merge the branch into main; then the open BACKLOG items (Tidy hang, stale point after resize, speed).
 - Blockers: Node not installed on the PC (Node tests not run); COM runner fails for Photoshop (Beta) (run
   test/RunLiveTest.jsx by hand: File > Scripts > Browse);
   agent skills still not in .claude/skills/.
