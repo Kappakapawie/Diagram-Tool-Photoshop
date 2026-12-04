@@ -2,6 +2,18 @@
 
 Newest at the top.
 
+## 2026-12-04 (PC: drop test in Photoshop)
+- Done: drove Photoshop (Beta) by mouse to test the 40 px drop reach: all cases pass (inside, 17/25/34 px connect,
+  45 px asks, diamond box corner, own card, connected point kept / removed). Found and fixed: dragging an already
+  selected point or card fired no Photoshop event; the panel's selection poll now catches it (decision 0029),
+  verified by mouse (point after Cancel, point clicked first, selected card). JScript check of LD.selectionMoved
+  7/7 (Node isn't installed on the PC); Node test added. Photoshop runner: 192 OK / 12 FAIL, same without the fix.
+- Next: fix the 12 runner failures (BACKLOG), the display lag (arrows show only after a click), then the
+  docs/RELEASE_TEST.md checklist and v1.0.0.
+- Blockers: Node not installed on the PC (Node tests not run); COM runner fails for Photoshop (Beta) (run it by hand);
+  agent skills still not in .claude/skills/.
+- Spec status: 001 done except ticket 06 (display problem); 002 done; 003 parked; 004 done; 005 done.
+
 ## 2026-12-03 (release prep)
 - Done: distance-based drop (dropReach 40 px, nearest card wins); release checklist docs/RELEASE_TEST.md; fix for a
   merged Diagram group (new group is made); runner checks for both; PowerShell runner test/run-photoshop-test.ps1;
