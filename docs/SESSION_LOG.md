@@ -12,7 +12,11 @@ Newest at the top.
   Display lag fixed (decision 0030): the panel repaints the Arrows and Dots groups in a separate call right after an
   automatic update; verified by mouse (selected card via poll, unselected card via notifier), no undo steps added;
   runner again 204 OK, ALL PASSED. Ticket 06 closed.
-- Next: the docs/RELEASE_TEST.md checklist and v1.0.0.
+  Release checklist run by mouse (results in docs/RELEASE_TEST.md): all items ok after fixing the selection bugs
+  (Card Style, Tidy, Show Points, Fix Arrows and Export left the Diagram or Dots group selected; decision 0031);
+  runner 214 OK, ALL PASSED. Open, not blocking: one 100 s hang after a Tidy (not reproduced), a stale point after a
+  resize, two undo steps per mouse move, slow Add Card (~5 s) (BACKLOG).
+- Next: decide on the open items, then version 1.0.0 (panel/CSXS/manifest.xml), release notes, tag v1.0.0.
 - Blockers: Node not installed on the PC (Node tests not run); COM runner fails for Photoshop (Beta) (run
   test/RunLiveTest.jsx by hand: File > Scripts > Browse);
   agent skills still not in .claude/skills/.

@@ -2,6 +2,15 @@
 
 Format: `- [source, YYYY-MM-DD] item`, newest at the top.
 
+- [release test, 2026-12-04] Once, after a Tidy that moved a card, Photoshop hung about 100 s while it ran the ~12
+  notifier events Tidy had fired (about 10 s each, all "no change"); two more Tidy runs took 1-2 s. Cause unknown
+  (printer wait?). Idea: have the notifier skip events for a short time after our own actions, and log how long
+  each "no change" check takes.
+- [release test, 2026-12-04] After resizing a card one point was still drawn at its old place inside the card until
+  the next update (the redraw ran; display glitch).
+- [release test, 2026-12-04] Undoing a mouse move takes two Ctrl+Z (Photoshop's Move, then the automatic Fix Arrows).
+- [release test, 2026-12-04] Slow with many cards: Add Card about 5 s, resize update 4.7 s, move update 1.7 s at 21
+  cards.
 - [test run, 2026-12-04] FIXED (decision 0030): arrows and points showed late after an automatic update (display
   part of the open problem below). The panel now repaints the Arrows and Dots groups right after the update;
   verified by mouse for a dragged selected card (poll) and a dragged unselected card (notifier).
